@@ -1,0 +1,3122 @@
+================================================================================
+                    REGISTRATION API DOCUMENTATION
+================================================================================
+
+BASE URL: http://localhost:8000/ (or your server URL)
+
+================================================================================
+1. INITIAL REGISTRATION API
+================================================================================
+
+Endpoint: POST /api/register/
+Description: Creates initial registration with name, email, and phone.
+             Behavior depends on registration_mode setting:
+             - QR mode: Returns token and sends email with registration link
+             - Face mode: Requires face_image, completes registration immediately, returns ID card URL (no email sent)
+             Registration is automatically linked to an active campaign if available.
+             Registration will be blocked if the campaign's registration period has closed.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - QR Mode:
+    {
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "campaign_id": 1  // Optional: Specify campaign ID. If not provided, uses most recent active campaign.
+    }
+
+Request Body (JSON) - Face Mode:
+    {
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "face_image": "data:image/jpeg;base64,/9j/4AAQSkZJRg...",  // Required: Base64 encoded face image
+        "campaign_id": 1  // Optional
+    }
+
+Response (201 Created) - QR Mode:
+    {
+        "message": "Registration initiated successfully. Please check your email to complete registration.",
+        "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "registration": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "phone": "+1234567890",
+            "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "status": "email_sent",
+            "registration_id": null,
+            "created_at": "2025-12-07T14:30:00Z"
+        }
+    }
+
+Response (201 Created) - Face Mode:
+    {
+        "message": "Registration completed successfully with face recognition!",
+        "id_card_url": "http://localhost:8000/id-card/a1b2c3d4-e5f6-7890-abcd-ef1234567890/",
+        "registration_id": "REG-000001",
+        "face_recognition_enabled": true,
+        "registration": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "phone": "+1234567890",
+            "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "status": "completed",
+            "registration_id": "REG-000001",
+            "created_at": "2025-12-07T14:30:00Z"
+        }
+    }
+
+Error Response (400 Bad Request):
+    {
+        "email": ["Email already registered."]
+    }
+    OR
+    {
+        "name": ["This field is required."],
+        "email": ["This field is required."],
+        "phone": ["This field is required."]
+    }
+
+Error Response (403 Forbidden) - Registration Closed:
+    {
+        "error": "Registration Closed",
+        "message": "Registration for \"Campaign Name\" closed on 2025-12-07 23:59:59",
+        "campaign_name": "Campaign Name",
+        "registration_end": "2025-12-07T23:59:59Z"
+    }
+
+Error Response (403 Forbidden) - Registration Not Started:
+    {
+        "error": "Registration Not Started",
+        "message": "Registration for \"Campaign Name\" will start on 2025-12-01 00:00:00",
+        "campaign_name": "Campaign Name",
+        "registration_start": "2025-12-01T00:00:00Z"
+    }
+
+Error Response (404 Not Found) - Campaign Not Found:
+    {
+        "error": "Campaign not found"
+    }
+
+Error Response (400 Bad Request) - Face Mode (Face Image Required):
+    {
+        "error": "Face image is required for face recognition mode"
+    }
+
+Error Response (400 Bad Request) - Face Mode (No Face Detected):
+    {
+        "error": "No face detected in the provided image. Please provide a clear face photo."
+    }
+
+Error Response (503 Service Unavailable) - Face Mode (MediaPipe Not Installed):
+    {
+        "error": "Face recognition not available",
+        "message": "MediaPipe is not installed. Please install it with: pip install mediapipe"
+    }
+
+Example using cURL:
+    curl -X POST http://localhost:8000/api/register/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "John Doe",
+             "email": "john.doe@example.com",
+             "phone": "+1234567890"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    url = "http://localhost:8000/api/register/"
+    data = {
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890"
+    }
+    response = requests.post(url, json=data)
+    result = response.json()
+    token = result['token']
+    print(f"Registration token: {token}")
+
+Notes:
+    - Email must be unique (not already registered)
+    - In QR mode: Email is sent with registration link, user completes registration via link
+    - In Face mode: Registration is completed immediately, face embedding is stored, ID card URL is returned (no email sent)
+    - Face mode requires MediaPipe library: pip install mediapipe
+    - Face image must be base64 encoded (with or without data URL prefix)
+    - Face image must contain a clear, detectable face
+    - An email will be sent to the provided email address with a link to complete registration
+    - The token in the response should be saved for subsequent API calls
+    - In development, emails are printed to console (check Django server console)
+    - Registration is automatically linked to the most recent active campaign if campaign_id is not provided
+    - Registration will be blocked if the campaign's registration period has closed
+    - Registration will be blocked if the campaign's registration period has not started yet
+    - Campaign registration periods are managed through Django admin interface
+
+
+================================================================================
+2. COMPLETE REGISTRATION FORM (Web Page)
+================================================================================
+
+Endpoint: GET /complete-registration/<token>/
+Description: Displays a web form for completing registration details.
+             This is the link sent in the email.
+             The form displays campaign information, current time, and registration status.
+             If registration is closed, the form will show a "Registration Closed" message
+             and disable form submission.
+
+URL Parameters:
+    token (string, required): The registration token received from initial registration
+
+Example URL:
+    http://localhost:8000/complete-registration/a1b2c3d4-e5f6-7890-abcd-ef1234567890/
+
+Response:
+    HTML page with registration form
+
+Form Fields:
+    - address (text, required)
+    - date_of_birth (date, required)
+    - gender (select, required): Options: Male, Female, Other
+    - occupation (text, required)
+    - emergency_contact (text, required)
+    - emergency_phone (text, required)
+
+Notes:
+    - This is a web interface, not a JSON API endpoint
+    - Users can fill the form and submit directly from the page
+    - After submission, user is redirected to ID card page
+    - The form displays:
+      * Campaign name and registration period (start and end dates/times)
+      * Current server time
+      * Registration status (open/closed)
+    - If registration is closed, the form shows a clear "Registration Closed" message
+    - Form submission is disabled if registration is closed (both frontend and backend validation)
+
+
+================================================================================
+3. COMPLETE REGISTRATION API
+================================================================================
+
+Endpoint: POST /api/complete-registration/<token>/
+Description: Submits complete registration details and generates QR code.
+             Returns ID card URL.
+             Registration will be blocked if the campaign's registration period has closed.
+             Backend validation ensures registration cannot be submitted after the deadline.
+
+URL Parameters:
+    token (string, required): The registration token
+
+Request Headers:
+    Content-Type: application/json
+    X-CSRFToken: <csrf_token> (if using web form)
+
+Request Body (JSON):
+    {
+        "address": "123 Main Street, City, State, ZIP",
+        "date_of_birth": "1990-01-15",
+        "gender": "Male",
+        "occupation": "Software Engineer",
+        "emergency_contact": "Jane Doe",
+        "emergency_phone": "+1234567891"
+    }
+
+Response (200 OK):
+    {
+        "message": "Registration completed successfully!",
+        "id_card_url": "http://localhost:8000/id-card/a1b2c3d4-e5f6-7890-abcd-ef1234567890/",
+        "registration_id": "REG-000001"
+    }
+
+Response if already completed (200 OK):
+    {
+        "message": "Registration already completed",
+        "id_card_url": "http://localhost:8000/id-card/a1b2c3d4-e5f6-7890-abcd-ef1234567890/"
+    }
+
+Error Response (400 Bad Request):
+    {
+        "address": ["This field is required."],
+        "date_of_birth": ["This field is required."]
+    }
+
+Error Response (404 Not Found):
+    {
+        "detail": "Not found."
+    }
+
+Error Response (403 Forbidden) - Registration Closed:
+    {
+        "error": "Registration Closed",
+        "message": "Registration for \"Campaign Name\" closed on 2025-12-07 23:59:59. Registration is no longer accepted.",
+        "campaign_name": "Campaign Name",
+        "registration_end": "2025-12-07T23:59:59Z",
+        "current_time": "2025-12-08T10:00:00Z"
+    }
+
+Error Response (403 Forbidden) - Registration Not Started:
+    {
+        "error": "Registration Not Started",
+        "message": "Registration for \"Campaign Name\" will start on 2025-12-01 00:00:00",
+        "campaign_name": "Campaign Name",
+        "registration_start": "2025-12-01T00:00:00Z",
+        "current_time": "2025-11-30T10:00:00Z"
+    }
+
+Example using cURL:
+    curl -X POST http://localhost:8000/api/complete-registration/a1b2c3d4-e5f6-7890-abcd-ef1234567890/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "address": "123 Main Street, City, State, ZIP",
+             "date_of_birth": "1990-01-15",
+             "gender": "Male",
+             "occupation": "Software Engineer",
+             "emergency_contact": "Jane Doe",
+             "emergency_phone": "+1234567891"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    token = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    url = f"http://localhost:8000/api/complete-registration/{token}/"
+    data = {
+        "address": "123 Main Street, City, State, ZIP",
+        "date_of_birth": "1990-01-15",
+        "gender": "Male",
+        "occupation": "Software Engineer",
+        "emergency_contact": "Jane Doe",
+        "emergency_phone": "+1234567891"
+    }
+    response = requests.post(url, json=data)
+    result = response.json()
+    print(f"ID Card URL: {result['id_card_url']}")
+
+Notes:
+    - All fields are required
+    - Date format: YYYY-MM-DD
+    - QR code is automatically generated upon successful completion
+    - Registration ID is automatically assigned (format: REG-XXXXXX)
+    - Backend validation prevents registration submission after the campaign's registration_end deadline
+    - The registration form template displays campaign information, current time, and registration status
+    - If registration is closed, the form will show "Registration Closed" message and disable submission
+
+
+================================================================================
+4. VIEW ID CARD (Web Page)
+================================================================================
+
+Endpoint: GET /id-card/<token>/
+Description: Displays the registration ID card with QR code in a printable format.
+
+URL Parameters:
+    token (string, required): The registration token
+
+Example URL:
+    http://localhost:8000/id-card/a1b2c3d4-e5f6-7890-abcd-ef1234567890/
+
+Response:
+    HTML page displaying:
+    - Registration ID
+    - All registration details
+    - QR code image
+    - Print button
+
+Notes:
+    - This is a web interface, not a JSON API endpoint
+    - ID card can be printed using browser print function
+    - QR code contains: Registration ID, Name, Email, Phone
+
+
+================================================================================
+5. GET REGISTRATION STATUS API
+================================================================================
+
+Endpoint: GET /api/registration-status/<token>/
+Description: Retrieves the current status and details of a registration.
+
+URL Parameters:
+    token (string, required): The registration token
+
+Response (200 OK):
+    {
+        "id": 1,
+        "name": "John Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "status": "completed",
+        "registration_id": "REG-000001",
+        "created_at": "2025-12-07T14:30:00Z"
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Registration not found"
+    }
+
+Example using cURL:
+    curl http://localhost:8000/api/registration-status/a1b2c3d4-e5f6-7890-abcd-ef1234567890/
+
+Example using Python requests:
+    import requests
+    
+    token = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    url = f"http://localhost:8000/api/registration-status/{token}/"
+    response = requests.get(url)
+    registration = response.json()
+    print(f"Status: {registration['status']}")
+
+Status Values:
+    - "initial": Initial registration created
+    - "email_sent": Email with registration link has been sent
+    - "completed": Registration fully completed with QR code generated
+
+
+================================================================================
+6. DELETE REGISTRATION API
+================================================================================
+
+Endpoint: DELETE /api/delete-registration/<token>/
+Description: Deletes a registration by token. This permanently removes the 
+             registration from the database, including all associated data 
+             (QR code, registration details, etc.).
+
+URL Parameters:
+    token (string, required): The registration token
+
+Request Headers:
+    Content-Type: application/json (optional for DELETE)
+
+Response (200 OK):
+    {
+        "message": "Registration deleted successfully",
+        "deleted_registration": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "status": "completed",
+            "registration_id": "REG-000001"
+        }
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Registration not found"
+    }
+
+Error Response (500 Internal Server Error):
+    {
+        "error": "Failed to delete registration",
+        "details": "Error message details"
+    }
+
+Example using cURL:
+    curl -X DELETE http://localhost:8000/api/delete-registration/a1b2c3d4-e5f6-7890-abcd-ef1234567890/
+
+Example using Python requests:
+    import requests
+    
+    token = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    url = f"http://localhost:8000/api/delete-registration/{token}/"
+    response = requests.delete(url)
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Success: {result['message']}")
+        print(f"Deleted: {result['deleted_registration']['name']}")
+    else:
+        print(f"Error: {result['error']}")
+
+Notes:
+    - This operation is permanent and cannot be undone
+    - All associated data will be deleted (QR code image, registration details, etc.)
+    - Works for registrations in any status (initial, email_sent, completed)
+    - The token must be valid and the registration must exist
+
+
+================================================================================
+6.1. DELETE FACE RECOGNITION API
+================================================================================
+
+Endpoint: DELETE /api/delete-face-recognition/
+Endpoint: POST /api/delete-face-recognition/
+Description: Deletes a face recognition registration. This permanently removes the 
+             registration from the database, including all associated data 
+             (face recognition data, QR code, registration details, etc.).
+             Only deletes registrations that have face recognition data (face_image_data).
+             Can identify the registration by token, registration_id, or face_image.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - Option 1: Using Token:
+    {
+        "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    }
+
+Request Body (JSON) - Option 2: Using Registration ID:
+    {
+        "registration_id": "REG-000001"
+    }
+
+Request Body (JSON) - Option 3: Using Face Image:
+    {
+        "face_image": "data:image/jpeg;base64,/9j/4AAQSkZJRg..."  // Base64 encoded face image
+    }
+
+Response (200 OK):
+    {
+        "message": "Face recognition registration deleted successfully",
+        "deleted_registration": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "status": "completed",
+            "registration_id": "REG-000001",
+            "has_face_data": true
+        }
+    }
+
+Error Response (400 Bad Request) - Missing Identifier:
+    {
+        "error": "Missing identifier",
+        "message": "Please provide one of: token, registration_id, or face_image"
+    }
+
+Error Response (400 Bad Request) - No Face Recognition Data:
+    {
+        "error": "No face recognition data",
+        "message": "This registration does not have face recognition data. Use the regular delete-registration endpoint instead."
+    }
+
+Error Response (400 Bad Request) - No Face Detected:
+    {
+        "error": "No face detected in the provided image. Please provide a clear face photo."
+    }
+
+Error Response (404 Not Found) - Registration Not Found:
+    {
+        "error": "Registration not found with the provided token"
+    }
+    OR
+    {
+        "error": "Registration not found with the provided registration_id"
+    }
+    OR
+    {
+        "error": "Face not recognized",
+        "message": "No matching registration found for the provided face image."
+    }
+
+Error Response (503 Service Unavailable) - MediaPipe Not Installed:
+    {
+        "error": "Face recognition not available",
+        "message": "MediaPipe is not installed. Please install it with: pip install mediapipe"
+    }
+
+Error Response (500 Internal Server Error):
+    {
+        "error": "Failed to delete face recognition registration",
+        "details": "Error message details"
+    }
+
+Example using cURL (By Token):
+    curl -X DELETE http://localhost:8000/api/delete-face-recognition/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+         }'
+
+Example using cURL (By Registration ID):
+    curl -X DELETE http://localhost:8000/api/delete-face-recognition/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "registration_id": "REG-000001"
+         }'
+
+Example using cURL (By Face Image):
+    curl -X DELETE http://localhost:8000/api/delete-face-recognition/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "face_image": "data:image/jpeg;base64,/9j/4AAQSkZJRg..."
+         }'
+
+Example using Python requests (By Token):
+    import requests
+    
+    url = "http://localhost:8000/api/delete-face-recognition/"
+    response = requests.delete(
+        url,
+        json={'token': 'a1b2c3d4-e5f6-7890-abcd-ef1234567890'}
+    )
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Success: {result['message']}")
+        print(f"Deleted: {result['deleted_registration']['name']}")
+    else:
+        print(f"Error: {result['error']}")
+
+Example using Python requests (By Registration ID):
+    import requests
+    
+    url = "http://localhost:8000/api/delete-face-recognition/"
+    response = requests.delete(
+        url,
+        json={'registration_id': 'REG-000001'}
+    )
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Success: {result['message']}")
+        print(f"Deleted: {result['deleted_registration']['name']}")
+    else:
+        print(f"Error: {result['error']}")
+
+Example using Python requests (By Face Image):
+    import requests
+    import base64
+    
+    # Read and encode face image
+    with open('face_image.jpg', 'rb') as f:
+        face_img = base64.b64encode(f.read()).decode('utf-8')
+        face_image = f"data:image/jpeg;base64,{face_img}"
+    
+    url = "http://localhost:8000/api/delete-face-recognition/"
+    response = requests.delete(
+        url,
+        json={'face_image': face_image}
+    )
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Success: {result['message']}")
+        print(f"Deleted: {result['deleted_registration']['name']}")
+    else:
+        print(f"Error: {result['error']}")
+
+Notes:
+    - This operation is permanent and cannot be undone
+    - Only deletes registrations that have face recognition data (face_image_data field is not empty)
+    - Can identify registration by token, registration_id, or face_image (base64 encoded)
+    - If using face_image, MediaPipe must be installed (pip install mediapipe)
+    - Face image must contain a clear, detectable face
+    - Face matching uses the same algorithm as face recognition attendance
+    - All associated data will be deleted (face recognition data, QR code image, registration details, etc.)
+    - If a registration doesn't have face recognition data, use the regular delete-registration endpoint instead
+    - Supports both DELETE and POST HTTP methods
+
+
+================================================================================
+7. MARK ATTENDANCE API (QR Code Scanner / Face Recognition)
+================================================================================
+
+Endpoint: POST /api/mark-attendance/
+Description: Mark attendance by scanning QR code from ID card OR by face recognition.
+             Behavior depends on attendance_mode setting:
+             - QR mode: Uses QR code data, registration_id, or token to identify registration
+             - Face mode: Uses face_image (base64) to match against stored face embeddings
+             The QR code contains registration information that is used to identify and 
+             mark attendance.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - Option 1: Using QR Data String:
+    {
+        "qr_data": "Registration ID: REG-000001\nName: John Doe\nEmail: john.doe@example.com\nPhone: +1234567890",
+        "location": "Main Hall",
+        "notes": "Morning session"
+    }
+
+Request Body (JSON) - Option 2: Using Registration ID:
+    {
+        "registration_id": "REG-000001",
+        "location": "Main Hall",
+        "notes": "Morning session"
+    }
+
+Request Body (JSON) - Option 3: Using Token:
+    {
+        "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+        "location": "Main Hall"
+    }
+
+Request Body (JSON) - Option 4: Using Face Image (Face Mode):
+    {
+        "face_image": "data:image/jpeg;base64,/9j/4AAQSkZJRg...",  // Required: Base64 encoded face image
+        "location": "Main Hall",
+        "notes": "Morning session"
+    }
+
+Response (201 Created) - New Attendance:
+    {
+        "message": "Attendance marked successfully",
+        "attendance": {
+            "id": 1,
+            "registration": 1,
+            "registration_name": "John Doe",
+            "registration_id": "REG-000001",
+            "registration_email": "john.doe@example.com",
+            "marked_at": "2025-12-07T14:30:00Z",
+            "date": "2025-12-07",
+            "location": "Main Hall",
+            "notes": "Morning session"
+        },
+        "already_marked": false
+    }
+
+Response (200 OK) - Already Marked Today:
+    {
+        "message": "Attendance already marked for today",
+        "attendance": {
+            "id": 1,
+            "registration": 1,
+            "registration_name": "John Doe",
+            "registration_id": "REG-000001",
+            "registration_email": "john.doe@example.com",
+            "marked_at": "2025-12-07T10:00:00Z",
+            "date": "2025-12-07",
+            "location": "Main Hall",
+            "notes": ""
+        },
+        "already_marked": true
+    }
+
+Error Response (400 Bad Request):
+    {
+        "error": "At least one of 'registration_id', 'token', or 'qr_data' must be provided."
+    }
+    OR
+    {
+        "error": "Registration is not completed. Cannot mark attendance."
+    }
+
+Error Response (404 Not Found) - QR Mode:
+    {
+        "error": "Registration not found. Please check the QR code data."
+    }
+
+Error Response (400 Bad Request) - Face Mode (Face Image Required):
+    {
+        "error": "Face image is required for face recognition mode"
+    }
+
+Error Response (400 Bad Request) - Face Mode (No Face Detected):
+    {
+        "error": "No face detected in the provided image. Please provide a clear face photo."
+    }
+
+Error Response (404 Not Found) - Face Mode (Face Not Recognized):
+    {
+        "error": "Face not recognized",
+        "message": "No matching registration found for the provided face image."
+    }
+
+Error Response (503 Service Unavailable) - Face Mode (MediaPipe Not Installed):
+    {
+        "error": "Face recognition not available",
+        "message": "MediaPipe is not installed. Please install it with: pip install mediapipe"
+    }
+
+Example using cURL (QR Data):
+    curl -X POST http://localhost:8000/api/mark-attendance/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "qr_data": "Registration ID: REG-000001\nName: John Doe\nEmail: john.doe@example.com\nPhone: +1234567890",
+             "location": "Main Hall"
+         }'
+
+Example using cURL (Registration ID):
+    curl -X POST http://localhost:8000/api/mark-attendance/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "registration_id": "REG-000001",
+             "location": "Main Hall"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    # Method 1: Using QR data from scanner
+    response = requests.post(
+        'http://localhost:8000/api/mark-attendance/',
+        json={
+            'qr_data': 'Registration ID: REG-000001\nName: John Doe\nEmail: john.doe@example.com\nPhone: +1234567890',
+            'location': 'Main Hall',
+            'notes': 'Morning session'
+        }
+    )
+    result = response.json()
+    print(f"Status: {result['message']}")
+    print(f"Already marked: {result['already_marked']}")
+    
+    # Method 2: Using registration ID directly
+    response = requests.post(
+        'http://localhost:8000/api/mark-attendance/',
+        json={
+            'registration_id': 'REG-000001',
+            'location': 'Main Hall'
+        }
+    )
+
+Notes:
+    - Only one attendance per day per registration (prevents duplicate marking)
+    - If attendance already marked today, returns existing record with already_marked: true
+    - Registration must be completed (status: 'completed') to mark attendance
+    - QR mode: QR code scanner should send the full QR data string or extract registration_id
+    - Face mode: Requires MediaPipe library (pip install mediapipe)
+    - Face mode: Face image must be base64 encoded and contain a clear, detectable face
+    - Face mode: Matches face against all completed registrations with stored face embeddings
+    - Location and notes are optional fields
+    - Attendance is automatically timestamped
+
+
+================================================================================
+8. GET ATTENDANCE LIST API
+================================================================================
+
+Endpoint: GET /api/attendance/
+Description: Get all attendance records (limited to 100)
+
+Endpoint: GET /api/attendance/<registration_id>/
+Description: Get attendance records for a specific registration
+
+URL Parameters (for specific registration):
+    registration_id (string, required): The registration ID (e.g., REG-000001)
+
+Response (200 OK) - All Attendances:
+    {
+        "total_attendances": 50,
+        "attendances": [
+            {
+                "id": 1,
+                "registration": 1,
+                "registration_name": "John Doe",
+                "registration_id": "REG-000001",
+                "registration_email": "john.doe@example.com",
+                "marked_at": "2025-12-07T14:30:00Z",
+                "date": "2025-12-07",
+                "location": "Main Hall",
+                "notes": "Morning session"
+            },
+            ...
+        ]
+    }
+
+Response (200 OK) - By Registration:
+    {
+        "registration": {
+            "id": 1,
+            "name": "John Doe",
+            "registration_id": "REG-000001",
+            "email": "john.doe@example.com"
+        },
+        "total_attendances": 5,
+        "attendances": [
+            {
+                "id": 1,
+                "registration": 1,
+                "registration_name": "John Doe",
+                "registration_id": "REG-000001",
+                "registration_email": "john.doe@example.com",
+                "marked_at": "2025-12-07T14:30:00Z",
+                "date": "2025-12-07",
+                "location": "Main Hall",
+                "notes": ""
+            },
+            ...
+        ]
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Registration not found"
+    }
+
+Example using cURL:
+    # Get all attendances
+    curl http://localhost:8000/api/attendance/
+    
+    # Get attendances for specific registration
+    curl http://localhost:8000/api/attendance/REG-000001/
+
+Example using Python requests:
+    import requests
+    
+    # Get all attendances
+    response = requests.get('http://localhost:8000/api/attendance/')
+    all_attendances = response.json()
+    print(f"Total: {all_attendances['total_attendances']}")
+    
+    # Get attendances for specific registration
+    response = requests.get('http://localhost:8000/api/attendance/REG-000001/')
+    registration_attendances = response.json()
+    print(f"Registration: {registration_attendances['registration']['name']}")
+    print(f"Total attendances: {registration_attendances['total_attendances']}")
+
+Notes:
+    - All attendances endpoint returns maximum 100 records
+    - Attendances are ordered by most recent first
+    - Use registration_id endpoint to get all attendances for a specific person
+
+
+================================================================================
+9. DELETE ATTENDANCE API
+================================================================================
+
+Endpoint: DELETE /api/delete-attendance/<attendance_id>/
+Description: Delete an attendance record by ID (from URL)
+
+Endpoint: DELETE /api/delete-attendance/
+Description: Delete an attendance record by ID, registration_id and date, or attendance_id (from request body)
+
+URL Parameters (Method 1):
+    attendance_id (integer, required): The attendance record ID
+
+Request Body (Method 2 - Delete by registration_id and date):
+    {
+        "registration_id": "REG-000001",
+        "date": "2025-12-07"
+    }
+
+Request Body (Method 3 - Delete by attendance_id):
+    {
+        "attendance_id": 1
+    }
+
+Response (200 OK):
+    {
+        "message": "Attendance record deleted successfully",
+        "deleted_attendance": {
+            "id": 1,
+            "registration_name": "John Doe",
+            "registration_id": "REG-000001",
+            "date": "2025-12-07",
+            "marked_at": "2025-12-07T14:30:00Z",
+            "location": "Main Hall",
+            "notes": "Morning session"
+        }
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Attendance record not found"
+    }
+    OR
+    {
+        "error": "Registration not found"
+    }
+    OR
+    {
+        "error": "Attendance record not found for the specified date"
+    }
+
+Error Response (400 Bad Request):
+    {
+        "error": "Please provide attendance_id (in URL or body), or registration_id and date in request body"
+    }
+
+Example using cURL (Method 1 - URL parameter):
+    curl -X DELETE http://localhost:8000/api/delete-attendance/1/
+
+Example using cURL (Method 2 - By registration_id and date):
+    curl -X DELETE http://localhost:8000/api/delete-attendance/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "registration_id": "REG-000001",
+             "date": "2025-12-07"
+         }'
+
+Example using cURL (Method 3 - By attendance_id in body):
+    curl -X DELETE http://localhost:8000/api/delete-attendance/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "attendance_id": 1
+         }'
+
+Example using Python requests:
+    import requests
+    
+    # Method 1: Delete by attendance ID in URL
+    response = requests.delete('http://localhost:8000/api/delete-attendance/1/')
+    result = response.json()
+    print(result['message'])
+    print(f"Deleted: {result['deleted_attendance']['registration_name']}")
+    
+    # Method 2: Delete by registration_id and date
+    response = requests.delete(
+        'http://localhost:8000/api/delete-attendance/',
+        json={
+            'registration_id': 'REG-000001',
+            'date': '2025-12-07'
+        }
+    )
+    result = response.json()
+    print(result['message'])
+    
+    # Method 3: Delete by attendance_id in body
+    response = requests.delete(
+        'http://localhost:8000/api/delete-attendance/',
+        json={
+            'attendance_id': 1
+        }
+    )
+    result = response.json()
+    print(result['message'])
+
+Notes:
+    - Three methods available: URL parameter, registration_id+date, or attendance_id in body
+    - Returns the deleted attendance record details in the response
+    - Date format: YYYY-MM-DD (e.g., "2025-12-07")
+    - Deletion is permanent and cannot be undone
+    - Useful for correcting mistakes or removing test data
+
+
+================================================================================
+10. SEND CERTIFICATES TO ALL STUDENTS API
+================================================================================
+
+Endpoint: POST /api/send-certificates/
+Description: Sends certificate email links to all students who have attendance 
+             records. Each student receives an email with a link to view and 
+             download their certificate.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body:
+    {} (No body required, but Content-Type header should be set)
+
+Response (200 OK):
+    {
+        "message": "Certificate emails sent to 25 students",
+        "sent_count": 25,
+        "failed_count": 0,
+        "total_students": 25
+    }
+
+Response (200 OK) - With Failures:
+    {
+        "message": "Certificate emails sent to 23 students",
+        "sent_count": 23,
+        "failed_count": 2,
+        "total_students": 25,
+        "failed_emails": [
+            {
+                "email": "student1@example.com",
+                "name": "Student One",
+                "error": "SMTP error details"
+            },
+            {
+                "email": "student2@example.com",
+                "name": "Student Two",
+                "error": "SMTP error details"
+            }
+        ]
+    }
+
+Response (200 OK) - No Students:
+    {
+        "message": "No students with attendance records found",
+        "sent_count": 0
+    }
+
+Error Response (500 Internal Server Error):
+    {
+        "error": "Failed to send certificates",
+        "details": "Error message details"
+    }
+
+Example using cURL:
+    curl -X POST http://localhost:8000/api/send-certificates/ \
+         -H "Content-Type: application/json"
+
+Example using Python requests:
+    import requests
+    
+    response = requests.post(
+        'http://localhost:8000/api/send-certificates/',
+        headers={'Content-Type': 'application/json'}
+    )
+    result = response.json()
+    print(f"Sent: {result['sent_count']}")
+    print(f"Failed: {result.get('failed_count', 0)}")
+    if result.get('failed_emails'):
+        for failed in result['failed_emails']:
+            print(f"Failed: {failed['email']} - {failed['error']}")
+
+Notes:
+    - Sends emails to all unique registrations that have at least one attendance record
+    - Each student receives a personalized email with their certificate link
+    - Certificate link uses the registration token for security
+    - Email includes total attendance count and registration details
+    - Uses EMAIL_BASE_URL from settings for certificate links (works with ngrok)
+    - Failed emails are reported in the response for troubleshooting
+    - Only sends to students with completed registrations and attendance records
+
+
+================================================================================
+11. VIEW CERTIFICATE (Web Page)
+================================================================================
+
+Endpoint: GET /certificate/<token>/
+Description: Displays a beautiful certificate of participation for the student.
+             The certificate shows registration details, total attendances, and
+             includes a download button.
+
+URL Parameters:
+    token (string, required): The registration token
+
+Example URL:
+    http://localhost:8000/certificate/a1b2c3d4-e5f6-7890-abcd-ef1234567890/
+
+Response:
+    HTML page displaying:
+    - Certificate of Participation
+    - Student name (prominently displayed)
+    - Registration details (ID, email, college, department)
+    - Total attendance count
+    - Date issued
+    - Download button to get PDF version
+
+Notes:
+    - This is a web interface, not a JSON API endpoint
+    - Certificate is beautifully designed with professional styling
+    - Only accessible if registration is completed and has attendance records
+    - If no attendance records, shows "No Attendance Records" message
+    - Certificate link is sent via email when using send-certificates API
+
+
+================================================================================
+12. DOWNLOAD CERTIFICATE (PDF)
+================================================================================
+
+Endpoint: GET /download-certificate/<token>/
+Description: Downloads the certificate as a PDF file. The PDF is optimized
+             for printing and includes all certificate details.
+
+URL Parameters:
+    token (string, required): The registration token
+
+Example URL:
+    http://localhost:8000/download-certificate/a1b2c3d4-e5f6-7890-abcd-ef1234567890/
+
+Response:
+    PDF file download with filename: Certificate_REG-000001.pdf
+
+Response Headers:
+    Content-Type: application/pdf
+    Content-Disposition: attachment; filename="Certificate_REG-000001.pdf"
+
+Error Response (404 Not Found):
+    HTML page: "Registration not found"
+
+Error Response (HTML):
+    If registration not completed or no attendance records, shows appropriate error page
+
+Example using cURL:
+    curl -O http://localhost:8000/download-certificate/a1b2c3d4-e5f6-7890-abcd-ef1234567890/ \
+         --output certificate.pdf
+
+Example using Python requests:
+    import requests
+    
+    token = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    url = f"http://localhost:8000/download-certificate/{token}/"
+    response = requests.get(url)
+    
+    if response.status_code == 200:
+        with open('certificate.pdf', 'wb') as f:
+            f.write(response.content)
+        print("Certificate downloaded successfully")
+    else:
+        print(f"Error: {response.status_code}")
+
+Notes:
+    - PDF is generated using xhtml2pdf library
+    - Certificate is formatted in landscape A4 size
+    - Professional design with decorative borders
+    - Includes all registration and attendance details
+    - Only accessible if registration is completed and has attendance records
+    - PDF filename includes registration ID for easy identification
+
+
+================================================================================
+13. EDIT CERTIFICATE API
+================================================================================
+
+Endpoint: PUT /api/edit-certificate/<token>/
+Endpoint: PATCH /api/edit-certificate/<token>/
+Description: Edit certificate information including name, email, phone, and 
+             attended date. All fields are optional - only provided fields will 
+             be updated.
+
+URL Parameters:
+    token (string, required): The registration token
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - All fields optional:
+    {
+        "name": "Updated Name",
+        "email": "updated.email@example.com",
+        "phone": "+9876543210",
+        "attended_date": "2025-12-08",
+        "attendance_id": 5
+    }
+
+Request Body Examples:
+    # Update only name
+    {
+        "name": "John Smith"
+    }
+    
+    # Update name and email
+    {
+        "name": "John Smith",
+        "email": "john.smith@example.com"
+    }
+    
+    # Update attended date (updates first attendance record)
+    {
+        "attended_date": "2025-12-08"
+    }
+    
+    # Update specific attendance record date
+    {
+        "attended_date": "2025-12-08",
+        "attendance_id": 5
+    }
+    
+    # Update all fields
+    {
+        "name": "John Smith",
+        "email": "john.smith@example.com",
+        "phone": "+9876543210",
+        "attended_date": "2025-12-08"
+    }
+
+Response (200 OK):
+    {
+        "message": "Certificate information updated successfully",
+        "updated_fields": [
+            "name",
+            "email",
+            "phone",
+            "attended_date (attendance_id: 1)"
+        ],
+        "registration": {
+            "id": 1,
+            "name": "John Smith",
+            "email": "john.smith@example.com",
+            "phone": "+9876543210",
+            "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+            "status": "completed",
+            "registration_id": "REG-000001",
+            "created_at": "2025-12-07T14:30:00Z"
+        },
+        "attendances": [
+            {
+                "id": 1,
+                "registration": 1,
+                "registration_name": "John Smith",
+                "registration_id": "REG-000001",
+                "registration_email": "john.smith@example.com",
+                "marked_at": "2025-12-07T14:30:00Z",
+                "date": "2025-12-08",
+                "location": "Main Hall",
+                "notes": ""
+            }
+        ],
+        "total_attendances": 1
+    }
+
+Error Response (400 Bad Request):
+    {
+        "email": ["Enter a valid email address."]
+    }
+    OR
+    {
+        "error": "Email already registered to another user"
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Registration not found"
+    }
+    OR
+    {
+        "error": "No attendance records found for this registration"
+    }
+    OR
+    {
+        "error": "Attendance record with ID 5 not found for this registration"
+    }
+
+Error Response (500 Internal Server Error):
+    {
+        "error": "Failed to update certificate",
+        "details": "Error message details"
+    }
+
+Example using cURL:
+    # Update name only
+    curl -X PUT http://localhost:8000/api/edit-certificate/a1b2c3d4-e5f6-7890-abcd-ef1234567890/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "John Smith"
+         }'
+    
+    # Update multiple fields
+    curl -X PATCH http://localhost:8000/api/edit-certificate/a1b2c3d4-e5f6-7890-abcd-ef1234567890/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "John Smith",
+             "email": "john.smith@example.com",
+             "phone": "+9876543210"
+         }'
+    
+    # Update attended date
+    curl -X PUT http://localhost:8000/api/edit-certificate/a1b2c3d4-e5f6-7890-abcd-ef1234567890/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "attended_date": "2025-12-08"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    token = "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    url = f"http://localhost:8000/api/edit-certificate/{token}/"
+    
+    # Update name only
+    response = requests.put(
+        url,
+        json={'name': 'John Smith'}
+    )
+    result = response.json()
+    print(f"Updated: {result['updated_fields']}")
+    
+    # Update multiple fields
+    response = requests.patch(
+        url,
+        json={
+            'name': 'John Smith',
+            'email': 'john.smith@example.com',
+            'phone': '+9876543210',
+            'attended_date': '2025-12-08'
+        }
+    )
+    result = response.json()
+    print(f"Message: {result['message']}")
+    print(f"Updated fields: {result['updated_fields']}")
+    print(f"New name: {result['registration']['name']}")
+    
+    # Update specific attendance record
+    response = requests.put(
+        url,
+        json={
+            'attended_date': '2025-12-08',
+            'attendance_id': 5
+        }
+    )
+    result = response.json()
+    print(f"Attendance updated: {result['attendances']}")
+
+Notes:
+    - All fields are optional - only provided fields will be updated
+    - PUT and PATCH methods are both supported
+    - Email must be unique - cannot use an email already registered to another user
+    - If attended_date is provided without attendance_id, updates the first attendance record (ordered by date)
+    - If attendance_id is provided, updates that specific attendance record
+    - Returns updated registration and all attendance records in the response
+    - Updated fields are listed in the "updated_fields" array
+    - Date format: YYYY-MM-DD (e.g., "2025-12-08")
+    - Useful for correcting certificate information or updating details after registration
+
+
+================================================================================
+REGISTRATION FLOW
+================================================================================
+
+1. User submits initial registration (POST /api/register/)
+   ├─> Receives token
+   └─> Receives email with registration link
+
+2. User clicks email link (GET /complete-registration/<token>/)
+   └─> Sees complete registration form
+
+3. User submits complete registration form (POST /api/complete-registration/<token>/)
+   ├─> QR code is generated
+   ├─> Registration ID is assigned
+   └─> Receives ID card URL
+
+4. User views ID card (GET /id-card/<token>/)
+   └─> Sees printable ID card with QR code
+
+5. User can delete registration (DELETE /api/delete-registration/<token>/)
+   └─> Permanently removes registration and all associated data
+
+6. QR Code Scanner marks attendance (POST /api/mark-attendance/)
+   └─> Scans QR code from ID card
+   └─> Attendance is marked in database
+   └─> One attendance per day per registration
+
+7. Admin/User can view attendance list (GET /api/attendance/ or GET /api/attendance/<registration_id>/)
+   └─> View all attendances or filter by registration
+
+8. Admin/User can delete attendance record (DELETE /api/delete-attendance/<attendance_id>/ or DELETE /api/delete-attendance/)
+   └─> Remove attendance record by ID, or by registration_id and date
+
+9. Certificate is sent via email (POST /api/send-certificates/)
+   └─> Sends certificate links to all students with attendance records
+
+10. User views/downloads certificate (GET /certificate/<token>/ or GET /download-certificate/<token>/)
+    └─> Displays certificate or downloads as PDF
+
+11. Admin/User can edit certificate information (PUT/PATCH /api/edit-certificate/<token>/)
+    └─> Update name, email, phone, or attended date
+
+
+================================================================================
+AUTHENTICATION
+================================================================================
+
+- All endpoints use Token Authentication (Django REST Framework)
+- Token is generated automatically during initial registration
+- Token is included in the response and should be saved by the client
+- Token is used to access registration-specific endpoints
+- Currently, all endpoints allow anonymous access (AllowAny permission)
+- For production, consider adding authentication requirements
+
+
+================================================================================
+ERROR HANDLING
+================================================================================
+
+Common HTTP Status Codes:
+    - 200 OK: Request successful
+    - 201 Created: Resource created successfully
+    - 400 Bad Request: Invalid input data
+    - 404 Not Found: Resource not found
+    - 500 Internal Server Error: Server error
+
+Error Response Format:
+    {
+        "field_name": ["Error message"],
+        "another_field": ["Another error message"]
+    }
+
+OR
+
+    {
+        "error": "Error message"
+    }
+
+OR
+
+    {
+        "detail": "Error message"
+    }
+
+
+================================================================================
+DATA MODELS
+================================================================================
+
+Registration Model Fields:
+    - id: Auto-increment primary key
+    - name: String (max 100 chars) - Required
+    - email: Email field - Required, Unique
+    - phone: String (max 20 chars) - Required
+    - token: String (max 100 chars) - Auto-generated UUID
+    - status: Choice field - "initial", "email_sent", "completed"
+    - address: Text field - Optional (required for completion)
+    - date_of_birth: Date field - Optional (required for completion)
+    - gender: String (max 10 chars) - Optional (required for completion)
+    - occupation: String (max 100 chars) - Optional (required for completion)
+    - emergency_contact: String (max 100 chars) - Optional (required for completion)
+    - emergency_phone: String (max 20 chars) - Optional (required for completion)
+    - qr_code: Image field - Auto-generated upon completion
+    - registration_id: String (max 50 chars) - Auto-generated (format: REG-XXXXXX)
+    - created_at: DateTime - Auto-set on creation
+    - updated_at: DateTime - Auto-updated on modification
+    - completed_at: DateTime - Set when registration is completed
+
+
+================================================================================
+EMAIL CONFIGURATION
+================================================================================
+
+Development (Current):
+    - Emails are printed to console
+    - No actual email is sent
+    - Check Django server console for email content
+
+Production Setup:
+    Update settings.py with SMTP configuration:
+    
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = 'smtp.gmail.com'
+    EMAIL_PORT = 587
+    EMAIL_USE_TLS = True
+    EMAIL_HOST_USER = 'your-email@gmail.com'
+    EMAIL_HOST_PASSWORD = 'your-app-password'
+    DEFAULT_FROM_EMAIL = 'your-email@gmail.com'
+
+Email Content:
+    Subject: "Complete Your Registration"
+    Body: Contains registration link and token
+
+
+================================================================================
+CORS CONFIGURATION
+================================================================================
+
+- CORS is enabled for all origins (development only)
+- For production, update CORS_ALLOWED_ORIGINS in settings.py
+- Current allowed origins include:
+    - http://localhost:3000
+    - http://127.0.0.1:3000
+    - http://localhost:8000
+    - http://127.0.0.1:8000
+
+
+================================================================================
+TESTING EXAMPLES
+================================================================================
+
+Complete Registration Flow (Python):
+
+    import requests
+    import json
+    
+    BASE_URL = "http://localhost:8000"
+    
+    # Step 1: Initial Registration
+    response = requests.post(
+        f"{BASE_URL}/api/register/",
+        json={
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "phone": "+1234567890"
+        }
+    )
+    result = response.json()
+    token = result['token']
+    print(f"Token: {token}")
+    
+    # Step 2: Complete Registration
+    response = requests.post(
+        f"{BASE_URL}/api/complete-registration/{token}/",
+        json={
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "phone": "+1234567890",
+            "place": "New York",
+            "college": "ABC University",
+            "department": "Computer Science"
+        }
+    )
+    result = response.json()
+    registration_id = result['registration_id']
+    print(f"ID Card URL: {result['id_card_url']}")
+    print(f"Registration ID: {registration_id}")
+    
+    # Step 3: Check Status
+    response = requests.get(f"{BASE_URL}/api/registration-status/{token}/")
+    registration = response.json()
+    print(f"Status: {registration['status']}")
+    
+    # Step 4: Mark Attendance (QR Code Scanner)
+    # When QR code is scanned from ID card, mark attendance
+    qr_data = f"Registration ID: {registration_id}\nName: {registration['name']}\nEmail: {registration['email']}\nPhone: {registration['phone']}"
+    response = requests.post(
+        f"{BASE_URL}/api/mark-attendance/",
+        json={
+            "qr_data": qr_data,
+            "location": "Main Hall",
+            "notes": "Morning session"
+        }
+    )
+    attendance_result = response.json()
+    print(f"Attendance: {attendance_result['message']}")
+    print(f"Already marked: {attendance_result['already_marked']}")
+    
+    # Step 5: Get Attendance List
+    response = requests.get(f"{BASE_URL}/api/attendance/{registration_id}/")
+    attendance_list = response.json()
+    print(f"Total attendances: {attendance_list['total_attendances']}")
+    
+    # Step 6: Delete Registration (Optional)
+    response = requests.delete(f"{BASE_URL}/api/delete-registration/{token}/")
+    if response.status_code == 200:
+        result = response.json()
+        print(f"Deleted: {result['message']}")
+    else:
+        print(f"Delete failed: {response.json()}")
+
+
+================================================================================
+ADMIN INTERFACE
+================================================================================
+
+Access: http://localhost:8000/admin/
+
+Features:
+    - View all registrations
+    - Filter by status, date
+    - Search by name, email, phone, registration_id
+    - View complete registration details
+    - See QR codes
+
+To access admin:
+    1. Create superuser: python manage.py createsuperuser
+    2. Login at /admin/
+    3. Navigate to "Registrations" section
+
+
+================================================================================
+NOTES AND BEST PRACTICES
+================================================================================
+
+1. Token Security:
+   - Tokens are UUIDs and should be kept secure
+   - Tokens are used to access registration data
+   - Consider implementing token expiration for production
+
+2. Email Validation:
+   - Email addresses must be unique
+   - Standard email format validation is applied
+
+3. QR Code:
+   - QR code is generated as PNG image
+   - Contains: Registration ID, Name, Email, Phone
+   - Stored in media/qr_codes/ directory
+
+4. Registration ID:
+   - Format: REG-XXXXXX (6-digit zero-padded number)
+   - Generated automatically upon completion
+   - Unique identifier for each registration
+
+5. Media Files:
+   - QR codes are stored in MEDIA_ROOT/qr_codes/
+   - Media files are served at /media/ URL
+   - Ensure proper file permissions in production
+
+6. Database:
+   - Uses SQLite by default (development)
+   - For production, consider PostgreSQL or MySQL
+   - Run migrations: python manage.py migrate
+
+7. Static Files:
+   - Static files served at /static/ URL
+   - Run collectstatic for production: python manage.py collectstatic
+
+
+================================================================================
+SUPPORT AND TROUBLESHOOTING
+================================================================================
+
+Common Issues:
+
+1. "Email already registered"
+   - Solution: Use a different email address or check existing registrations
+
+2. "Registration not found"
+   - Solution: Verify the token is correct and registration exists
+
+3. QR code not displaying
+   - Solution: Check MEDIA_ROOT permissions and media URL configuration
+
+4. Email not received
+   - Solution: Check console output (development) or SMTP settings (production)
+
+5. CORS errors
+   - Solution: Update CORS_ALLOWED_ORIGINS in settings.py
+
+For more help:
+    - Check Django server console for error messages
+    - Review Django logs
+    - Verify database migrations are applied
+
+
+================================================================================
+14. COLLEGE REGISTRATION API
+================================================================================
+
+The College Registration API provides endpoints to manage college information with 
+fields: collagename, username, password, phone, and email.
+
+
+================================================================================
+14.1. CREATE COLLEGE API
+================================================================================
+
+Endpoint: POST /api/college/
+Description: Creates a new college with college name, username, password, phone, and email.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON):
+    {
+        "collagename": "ABC University",
+        "username": "abc_university",
+        "password": "securepassword123",
+        "phone": "+1234567890",
+        "email": "admin@abcuniversity.edu"
+    }
+
+Response (201 Created):
+    {
+        "message": "College created successfully",
+        "college": {
+            "id": 1,
+            "collagename": "ABC University",
+            "username": "abc_university",
+            "phone": "+1234567890",
+            "email": "admin@abcuniversity.edu",
+            "created_at": "2025-12-07T14:30:00Z",
+            "updated_at": "2025-12-07T14:30:00Z"
+        }
+    }
+
+Error Response (400 Bad Request):
+    {
+        "username": ["Username already taken."]
+    }
+    OR
+    {
+        "email": ["Email already registered."]
+    }
+    OR
+    {
+        "collagename": ["This field is required."],
+        "username": ["This field is required."],
+        "password": ["This field is required."],
+        "phone": ["This field is required."],
+        "email": ["This field is required."]
+    }
+
+Example using cURL:
+    curl -X POST http://localhost:8000/api/college/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "collagename": "ABC University",
+             "username": "abc_university",
+             "password": "securepassword123",
+             "phone": "+1234567890",
+             "email": "admin@abcuniversity.edu"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    url = "http://localhost:8000/api/college/"
+    data = {
+        "collagename": "ABC University",
+        "username": "abc_university",
+        "password": "securepassword123",
+        "phone": "+1234567890",
+        "email": "admin@abcuniversity.edu"
+    }
+    response = requests.post(url, json=data)
+    result = response.json()
+    print(f"College ID: {result['college']['id']}")
+
+Notes:
+    - Username must be unique
+    - Email must be unique
+    - Password is automatically hashed before storage
+    - Password is not returned in the response (write-only field)
+
+
+================================================================================
+14.2. COLLEGE LOGIN API
+================================================================================
+
+Endpoint: POST /api/college/login/
+Description: Login endpoint for registered colleges. Validates username and password 
+             and returns college information upon successful authentication.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON):
+    {
+        "username": "abc_university",
+        "password": "securepassword123"
+    }
+
+Response (200 OK):
+    {
+        "message": "Login successful",
+        "college": {
+            "id": 1,
+            "collagename": "ABC University",
+            "username": "abc_university",
+            "phone": "+1234567890",
+            "email": "admin@abcuniversity.edu",
+            "created_at": "2025-12-07T14:30:00Z",
+            "updated_at": "2025-12-07T14:30:00Z"
+        }
+    }
+
+Error Response (400 Bad Request):
+    {
+        "non_field_errors": ["Invalid username or password."]
+    }
+    OR
+    {
+        "username": ["This field is required."],
+        "password": ["This field is required."]
+    }
+
+Example using cURL:
+    curl -X POST http://localhost:8000/api/college/login/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "username": "abc_university",
+             "password": "securepassword123"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    url = "http://localhost:8000/api/college/login/"
+    data = {
+        "username": "abc_university",
+        "password": "securepassword123"
+    }
+    response = requests.post(url, json=data)
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Login successful: {result['message']}")
+        print(f"College: {result['college']['collagename']}")
+    else:
+        print(f"Login failed: {result}")
+
+Notes:
+    - Username must match an existing registered college
+    - Password must match the stored password (automatically hashed)
+    - Returns generic "Invalid username or password" error for security (doesn't reveal if username exists)
+    - Password is never returned in the response
+    - Use this endpoint to authenticate colleges before accessing protected resources
+
+
+================================================================================
+14.3. LIST COLLEGES API
+================================================================================
+
+Endpoint: GET /api/college/list/
+Description: Retrieves a list of all colleges.
+
+Response (200 OK):
+    {
+        "total_colleges": 5,
+        "colleges": [
+            {
+                "id": 1,
+                "collagename": "ABC University",
+                "username": "abc_university",
+                "phone": "+1234567890",
+                "email": "admin@abcuniversity.edu",
+                "created_at": "2025-12-07T14:30:00Z",
+                "updated_at": "2025-12-07T14:30:00Z"
+            },
+            {
+                "id": 2,
+                "collagename": "XYZ College",
+                "username": "xyz_college",
+                "phone": "+9876543210",
+                "email": "admin@xyzcollege.edu",
+                "created_at": "2025-12-07T15:00:00Z",
+                "updated_at": "2025-12-07T15:00:00Z"
+            },
+            ...
+        ]
+    }
+
+Example using cURL:
+    curl http://localhost:8000/api/college/list/
+
+Example using Python requests:
+    import requests
+    
+    response = requests.get('http://localhost:8000/api/college/list/')
+    result = response.json()
+    print(f"Total colleges: {result['total_colleges']}")
+    for college in result['colleges']:
+        print(f"- {college['collagename']} ({college['username']})")
+
+Notes:
+    - Returns all colleges ordered by creation date (newest first)
+    - Password is never included in the response
+
+
+================================================================================
+14.4. GET COLLEGE API
+================================================================================
+
+Endpoint: GET /api/college/<college_id>/
+Description: Retrieves a specific college by ID.
+
+URL Parameters:
+    college_id (integer, required): The college ID
+
+Response (200 OK):
+    {
+        "id": 1,
+        "collagename": "ABC University",
+        "username": "abc_university",
+        "phone": "+1234567890",
+        "email": "admin@abcuniversity.edu",
+        "created_at": "2025-12-07T14:30:00Z",
+        "updated_at": "2025-12-07T14:30:00Z"
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "College not found"
+    }
+
+Example using cURL:
+    curl http://localhost:8000/api/college/1/
+
+Example using Python requests:
+    import requests
+    
+    college_id = 1
+    response = requests.get(f'http://localhost:8000/api/college/{college_id}/')
+    college = response.json()
+    print(f"College: {college['collagename']}")
+    print(f"Email: {college['email']}")
+
+
+================================================================================
+14.5. UPDATE COLLEGE API
+================================================================================
+
+Endpoint: PUT /api/college/<college_id>/update/
+Endpoint: PATCH /api/college/<college_id>/update/
+Description: Updates a college. PUT requires all fields, PATCH allows partial updates.
+
+URL Parameters:
+    college_id (integer, required): The college ID
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - All fields optional for PATCH:
+    {
+        "collagename": "Updated College Name",
+        "username": "updated_username",
+        "password": "newpassword123",
+        "phone": "+9876543210",
+        "email": "newemail@college.edu"
+    }
+
+Request Body Examples:
+    # Update only college name
+    {
+        "collagename": "New College Name"
+    }
+    
+    # Update password only
+    {
+        "password": "newsecurepassword"
+    }
+    
+    # Update multiple fields
+    {
+        "collagename": "Updated College Name",
+        "phone": "+9876543210"
+    }
+
+Response (200 OK):
+    {
+        "message": "College updated successfully",
+        "college": {
+            "id": 1,
+            "collagename": "Updated College Name",
+            "username": "abc_university",
+            "phone": "+9876543210",
+            "email": "admin@abcuniversity.edu",
+            "created_at": "2025-12-07T14:30:00Z",
+            "updated_at": "2025-12-07T16:00:00Z"
+        }
+    }
+
+Error Response (400 Bad Request):
+    {
+        "username": ["Username already taken."]
+    }
+    OR
+    {
+        "email": ["Email already registered to another college."]
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "College not found"
+    }
+
+Example using cURL:
+    # Update college name only
+    curl -X PATCH http://localhost:8000/api/college/1/update/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "collagename": "Updated College Name"
+         }'
+    
+    # Update password
+    curl -X PUT http://localhost:8000/api/college/1/update/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "collagename": "ABC University",
+             "username": "abc_university",
+             "password": "newpassword123",
+             "phone": "+1234567890",
+             "email": "admin@abcuniversity.edu"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    college_id = 1
+    url = f'http://localhost:8000/api/college/{college_id}/update/'
+    
+    # Update only college name
+    response = requests.patch(url, json={'collagename': 'Updated College Name'})
+    result = response.json()
+    print(result['message'])
+    
+    # Update password
+    response = requests.patch(url, json={'password': 'newsecurepassword'})
+    result = response.json()
+    print(f"Updated: {result['college']['collagename']}")
+
+Notes:
+    - PUT requires all fields, PATCH allows partial updates
+    - Username and email must remain unique if changed
+    - Password is automatically hashed if updated
+    - Only provided fields will be updated
+
+
+================================================================================
+14.6. DELETE COLLEGE API
+================================================================================
+
+Endpoint: DELETE /api/college/<college_id>/delete/
+Description: Deletes a college by ID. This permanently removes the college from the database.
+
+URL Parameters:
+    college_id (integer, required): The college ID
+
+Response (200 OK):
+    {
+        "message": "College deleted successfully",
+        "deleted_college": {
+            "id": 1,
+            "collagename": "ABC University",
+            "username": "abc_university",
+            "email": "admin@abcuniversity.edu"
+        }
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "College not found"
+    }
+
+Error Response (500 Internal Server Error):
+    {
+        "error": "Failed to delete college",
+        "details": "Error message details"
+    }
+
+Example using cURL:
+    curl -X DELETE http://localhost:8000/api/college/1/delete/
+
+Example using Python requests:
+    import requests
+    
+    college_id = 1
+    url = f'http://localhost:8000/api/college/{college_id}/delete/'
+    response = requests.delete(url)
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Success: {result['message']}")
+        print(f"Deleted: {result['deleted_college']['collagename']}")
+    else:
+        print(f"Error: {result['error']}")
+
+Notes:
+    - This operation is permanent and cannot be undone
+    - All college data will be deleted
+    - Returns the deleted college information in the response
+
+
+================================================================================
+COLLEGE API SUMMARY
+================================================================================
+
+Endpoints:
+    1. POST   /api/college/                    - Create college
+    2. POST   /api/college/login/              - Login college
+    3. GET    /api/college/list/                - List all colleges
+    4. GET    /api/college/<id>/                - Get specific college
+    5. PUT    /api/college/<id>/update/         - Full update college
+    6. PATCH  /api/college/<id>/update/         - Partial update college
+    7. DELETE /api/college/<id>/delete/         - Delete college
+
+Fields:
+    - collagename (string, required): College name
+    - username (string, required, unique): Username for the college
+    - password (string, required, write-only): Password (automatically hashed)
+    - phone (string, required): Phone number
+    - email (email, required, unique): Email address
+
+Security:
+    - Passwords are automatically hashed using Django's password hashing
+    - Passwords are never returned in API responses
+    - Username and email must be unique
+
+Example Complete Flow:
+    import requests
+    
+    BASE_URL = "http://localhost:8000"
+    
+    # 1. Create college
+    response = requests.post(
+        f"{BASE_URL}/api/college/",
+        json={
+            "collagename": "ABC University",
+            "username": "abc_university",
+            "password": "securepassword123",
+            "phone": "+1234567890",
+            "email": "admin@abcuniversity.edu"
+        }
+    )
+    college = response.json()['college']
+    college_id = college['id']
+    print(f"Created college with ID: {college_id}")
+    
+    # 2. Login college
+    response = requests.post(
+        f"{BASE_URL}/api/college/login/",
+        json={
+            "username": "abc_university",
+            "password": "securepassword123"
+        }
+    )
+    login_result = response.json()
+    print(f"Login: {login_result['message']}")
+    
+    # 3. Get college
+    response = requests.get(f"{BASE_URL}/api/college/{college_id}/")
+    college = response.json()
+    print(f"College: {college['collagename']}")
+    
+    # 4. Update college
+    response = requests.patch(
+        f"{BASE_URL}/api/college/{college_id}/update/",
+        json={"phone": "+9876543210"}
+    )
+    updated = response.json()['college']
+    print(f"Updated phone: {updated['phone']}")
+    
+    # 5. List all colleges
+    response = requests.get(f"{BASE_URL}/api/college/list/")
+    colleges = response.json()
+    print(f"Total colleges: {colleges['total_colleges']}")
+    
+    # 6. Delete college
+    response = requests.delete(f"{BASE_URL}/api/college/{college_id}/delete/")
+    result = response.json()
+    print(result['message'])
+
+
+================================================================================
+15. CAMPAIGN MANAGEMENT (Django Admin)
+================================================================================
+
+Campaigns are used to manage registration periods with start and end dates/times.
+Campaigns control when students can register for events. Registration is automatically
+blocked if the current time is after the registration_end deadline.
+
+Campaign Model Fields:
+    - name (string, required): Campaign name (e.g., "Spring 2025 Registration")
+    - registration_start (DateTimeField, required): When registration opens
+    - registration_end (DateTimeField, required): When registration closes
+    - created_at (DateTimeField, auto): When campaign was created
+    - updated_at (DateTimeField, auto): When campaign was last updated
+
+Campaign Methods:
+    - is_registration_open(): Returns True if current time is between registration_start and registration_end
+    - is_registration_closed(): Returns True if current time is after registration_end
+
+Registration Behavior:
+    - When a student registers, they are automatically linked to the most recent active campaign
+    - If no active campaign exists, registration will be blocked
+    - Registration submissions are blocked if current time > registration_end
+    - Registration submissions are blocked if current time < registration_start
+    - Backend validation ensures registration cannot be submitted after deadline (mandatory)
+
+
+================================================================================
+15.1. CREATING A CAMPAIGN (Django Admin)
+================================================================================
+
+Access: http://localhost:8000/admin/newlogin/campaign/add/
+
+Steps:
+    1. Login to Django admin interface
+    2. Navigate to "Campaigns" section
+    3. Click "Add Campaign"
+    4. Fill in the form:
+       - Campaign Name: e.g., "Spring 2025 Registration"
+       - Registration Start: Select date and time when registration opens
+       - Registration End: Select date and time when registration closes
+    5. Click "Save"
+
+Example Campaign:
+    Name: "Spring 2025 Registration"
+    Registration Start: 2025-01-01 00:00:00
+    Registration End: 2025-01-31 23:59:59
+
+Notes:
+    - Registration start must be before registration end
+    - Use timezone-aware datetime (Django admin handles this automatically)
+    - Campaigns are ordered by creation date (newest first)
+    - Multiple campaigns can exist, but only active ones allow registration
+
+
+================================================================================
+15.2. VIEWING CAMPAIGNS (Django Admin)
+================================================================================
+
+Access: http://localhost:8000/admin/newlogin/campaign/
+
+Campaign List View Shows:
+    - Campaign Name
+    - Registration Start date/time
+    - Registration End date/time
+    - Registration Status (Open/Closed/Not Started) - Visual indicator
+    - Created date
+
+Filtering:
+    - Filter by creation date
+    - Filter by registration start date
+    - Filter by registration end date
+
+Search:
+    - Search by campaign name
+
+Date Hierarchy:
+    - Navigate campaigns by registration start date
+
+
+================================================================================
+15.3. EDITING A CAMPAIGN (Django Admin)
+================================================================================
+
+Access: http://localhost:8000/admin/newlogin/campaign/<id>/change/
+
+You can update:
+    - Campaign Name
+    - Registration Start date/time
+    - Registration End date/time
+
+Notes:
+    - Changing registration_end to a past date will immediately close registration
+    - Changing registration_start to a future date will delay registration opening
+    - Existing registrations remain linked to the campaign they were registered under
+
+
+================================================================================
+15.4. CAMPAIGN REGISTRATION STATUS
+================================================================================
+
+The Campaign admin interface displays registration status:
+
+Status Indicators:
+    ✅ Open: Current time is between registration_start and registration_end
+    ❌ Closed: Current time is after registration_end
+    ⏳ Not Started: Current time is before registration_start
+
+Registration Behavior by Status:
+
+1. Open Status:
+   - Students can register via POST /api/register/
+   - Students can complete registration via POST /api/complete-registration/<token>/
+   - Registration form shows campaign information and current time
+   - Form submission is enabled
+
+2. Closed Status:
+   - Students CANNOT register via POST /api/register/ (returns 403 Forbidden)
+   - Students CANNOT complete registration (returns 403 Forbidden)
+   - Registration form shows "Registration Closed" message
+   - Form submission is disabled (both frontend and backend validation)
+   - Error message: "Registration for 'Campaign Name' closed on YYYY-MM-DD HH:MM:SS"
+
+3. Not Started Status:
+   - Students CANNOT register via POST /api/register/ (returns 403 Forbidden)
+   - Students CANNOT complete registration (returns 403 Forbidden)
+   - Registration form shows "Registration Not Started" message
+   - Form submission is disabled
+   - Error message: "Registration for 'Campaign Name' will start on YYYY-MM-DD HH:MM:SS"
+
+
+================================================================================
+15.5. CAMPAIGN AND STUDENT REGISTRATION FLOW
+================================================================================
+
+1. Admin creates a campaign with registration_start and registration_end dates
+   └─> Campaign is created in Django admin
+
+2. Student submits initial registration (POST /api/register/)
+   ├─> System checks for active campaign (registration_start <= now <= registration_end)
+   ├─> If no active campaign or registration closed, returns 403 Forbidden
+   ├─> If active campaign exists, registration is linked to that campaign
+   └─> Student receives email with registration link
+
+3. Student clicks email link (GET /complete-registration/<token>/)
+   ├─> Template displays campaign information
+   ├─> Template displays current server time
+   ├─> Template checks if registration is closed
+   └─> If closed, shows "Registration Closed" message and disables form
+
+4. Student submits complete registration (POST /api/complete-registration/<token>/)
+   ├─> Backend validates: current_time > campaign.registration_end?
+   ├─> If yes, returns 403 Forbidden with "Registration Closed" message
+   ├─> If no, processes registration and generates QR code
+   └─> Student receives ID card URL
+
+Backend Validation (Mandatory):
+    - All registration endpoints check campaign.registration_end using timezone.now()
+    - Registration is blocked if current_time > registration_end
+    - This prevents POST submission after deadline even if frontend is bypassed
+
+
+================================================================================
+15.6. CAMPAIGN API INTEGRATION
+================================================================================
+
+Campaign information is automatically included in registration responses:
+
+Initial Registration Response (when campaign is active):
+    {
+        "message": "Registration initiated successfully...",
+        "token": "...",
+        "registration": {
+            "id": 1,
+            "name": "John Doe",
+            "email": "john.doe@example.com",
+            "campaign": 1,  // Campaign ID
+            ...
+        }
+    }
+
+Initial Registration Error (when registration is closed):
+    {
+        "error": "Registration Closed",
+        "message": "Registration for \"Spring 2025 Registration\" closed on 2025-01-31 23:59:59",
+        "campaign_name": "Spring 2025 Registration",
+        "registration_end": "2025-01-31T23:59:59Z"
+    }
+
+Complete Registration Form Context:
+    - campaign: Campaign object (or None)
+    - current_time: Current server time (timezone.now())
+    - registration_closed: Boolean indicating if registration is closed
+    - registration_message: Message explaining registration status
+
+Complete Registration Error (when registration is closed):
+    {
+        "error": "Registration Closed",
+        "message": "Registration for \"Spring 2025 Registration\" closed on 2025-01-31 23:59:59. Registration is no longer accepted.",
+        "campaign_name": "Spring 2025 Registration",
+        "registration_end": "2025-01-31T23:59:59Z",
+        "current_time": "2025-02-01T10:00:00Z"
+    }
+
+
+================================================================================
+15.7. BEST PRACTICES FOR CAMPAIGN MANAGEMENT
+================================================================================
+
+1. Create campaigns in advance:
+   - Set up campaigns before registration period begins
+   - Use clear, descriptive campaign names
+
+2. Set appropriate time ranges:
+   - Registration Start: When you want registration to open
+   - Registration End: When you want registration to close (include time, e.g., 23:59:59)
+
+3. Timezone considerations:
+   - Django uses timezone-aware datetimes
+   - Ensure your server timezone is correctly configured in settings.py
+   - Use USE_TZ = True in settings.py
+
+4. Multiple campaigns:
+   - You can have multiple campaigns
+   - System automatically uses the most recent active campaign
+   - Students are linked to the campaign active at registration time
+
+5. Testing:
+   - Test registration with campaigns in different states (open, closed, not started)
+   - Verify backend validation prevents registration after deadline
+   - Verify frontend shows appropriate messages
+
+6. Monitoring:
+   - Check campaign status in Django admin
+   - Monitor registration counts per campaign
+   - Use campaign filters to view registrations by campaign
+
+
+================================================================================
+15.8. CAMPAIGN ADMIN INTERFACE FEATURES
+================================================================================
+
+Campaign Admin (admin.py) Configuration:
+
+List Display:
+    - Campaign name
+    - Registration start date/time
+    - Registration end date/time
+    - Registration status (visual indicator: ✅ Open, ❌ Closed, ⏳ Not Started)
+    - Created date
+
+List Filters:
+    - Filter by creation date
+    - Filter by registration start date
+    - Filter by registration end date
+
+Search:
+    - Search by campaign name
+
+Date Hierarchy:
+    - Navigate campaigns by registration start date
+
+Fieldsets:
+    - Campaign Information: name, registration_start, registration_end
+    - Timestamps: created_at, updated_at (read-only)
+    - Status: Registration status display (read-only, collapsible)
+
+Read-only Fields:
+    - created_at
+    - updated_at
+    - is_registration_open_display (computed status)
+
+
+================================================================================
+16. CAMPAIGN API
+================================================================================
+
+The Campaign API provides endpoints to manage campaigns with registration periods.
+Campaigns control when students can register for events.
+
+Campaign Model Fields:
+    - name (string, required): Campaign name
+    - registration_start (DateTimeField, required): When registration opens (ISO 8601 format)
+    - registration_end (DateTimeField, required): When registration closes (ISO 8601 format)
+    - created_at (DateTimeField, auto): When campaign was created
+    - updated_at (DateTimeField, auto): When campaign was last updated
+
+Campaign Status:
+    - Open: Current time is between registration_start and registration_end
+    - Closed: Current time is after registration_end
+    - Not Started: Current time is before registration_start
+
+
+================================================================================
+16.1. CREATE CAMPAIGN API
+================================================================================
+
+Endpoint: POST /api/campaign/
+Description: Creates a new campaign with name, registration_start, and registration_end.
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON):
+    {
+        "name": "Spring 2025 Registration",
+        "registration_start": "2025-01-01T00:00:00Z",
+        "registration_end": "2025-01-31T23:59:59Z"
+    }
+
+Response (201 Created):
+    {
+        "message": "Campaign created successfully",
+        "campaign": {
+            "id": 1,
+            "name": "Spring 2025 Registration",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-01-31T23:59:59Z",
+            "registration_status": "Not Started",
+            "is_registration_open": false,
+            "is_registration_closed": false,
+            "created_at": "2025-12-07T14:30:00Z",
+            "updated_at": "2025-12-07T14:30:00Z"
+        }
+    }
+
+Error Response (400 Bad Request) - Empty Body:
+    {
+        "error": "Request body is empty",
+        "message": "Please provide JSON data with name, registration_start, and registration_end fields",
+        "example": {
+            "name": "Spring 2025 Registration",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-01-31T23:59:59Z"
+        }
+    }
+
+Error Response (400 Bad Request) - Validation Error:
+    {
+        "non_field_errors": [
+            "Registration start date must be before registration end date."
+        ]
+    }
+    OR
+    {
+        "name": ["This field is required."],
+        "registration_start": ["This field is required."],
+        "registration_end": ["This field is required."]
+    }
+
+Example using cURL:
+    curl -X POST http://localhost:8000/api/campaign/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "Spring 2025 Registration",
+             "registration_start": "2025-01-01T00:00:00Z",
+             "registration_end": "2025-01-31T23:59:59Z"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    url = "http://localhost:8000/api/campaign/"
+    data = {
+        "name": "Spring 2025 Registration",
+        "registration_start": "2025-01-01T00:00:00Z",
+        "registration_end": "2025-01-31T23:59:59Z"
+    }
+    response = requests.post(url, json=data)
+    result = response.json()
+    print(f"Campaign ID: {result['campaign']['id']}")
+
+Notes:
+    - All fields are required
+    - Date format: ISO 8601 (e.g., "2025-01-01T00:00:00Z")
+    - registration_start must be before registration_end
+    - Timezone-aware datetimes are recommended
+
+
+================================================================================
+16.2. LIST CAMPAIGNS API
+================================================================================
+
+Endpoint: GET /api/campaign/list/
+Description: Retrieves a list of all campaigns with their registration status.
+
+Response (200 OK):
+    {
+        "total_campaigns": 3,
+        "campaigns": [
+            {
+                "id": 1,
+                "name": "Spring 2025 Registration",
+                "registration_start": "2025-01-01T00:00:00Z",
+                "registration_end": "2025-01-31T23:59:59Z",
+                "registration_status": "Open",
+                "is_registration_open": true,
+                "is_registration_closed": false,
+                "created_at": "2025-12-07T14:30:00Z",
+                "updated_at": "2025-12-07T14:30:00Z"
+            },
+            {
+                "id": 2,
+                "name": "Summer 2025 Event",
+                "registration_start": "2025-06-01T00:00:00Z",
+                "registration_end": "2025-06-30T23:59:59Z",
+                "registration_status": "Not Started",
+                "is_registration_open": false,
+                "is_registration_closed": false,
+                "created_at": "2025-12-07T15:00:00Z",
+                "updated_at": "2025-12-07T15:00:00Z"
+            }
+        ]
+    }
+
+Example using cURL:
+    curl http://localhost:8000/api/campaign/list/
+
+Example using Python requests:
+    import requests
+    
+    response = requests.get('http://localhost:8000/api/campaign/list/')
+    result = response.json()
+    print(f"Total campaigns: {result['total_campaigns']}")
+    for campaign in result['campaigns']:
+        print(f"- {campaign['name']} ({campaign['registration_status']})")
+
+Notes:
+    - Returns all campaigns ordered by creation date (newest first)
+    - Each campaign includes registration status information
+
+
+================================================================================
+16.3. GET CAMPAIGN API
+================================================================================
+
+Endpoint: GET /api/campaign/<campaign_id>/
+Description: Retrieves a specific campaign by ID.
+
+URL Parameters:
+    campaign_id (integer, required): The campaign ID
+
+Response (200 OK):
+    {
+        "id": 1,
+        "name": "Spring 2025 Registration",
+        "registration_start": "2025-01-01T00:00:00Z",
+        "registration_end": "2025-01-31T23:59:59Z",
+        "registration_status": "Open",
+        "is_registration_open": true,
+        "is_registration_closed": false,
+        "created_at": "2025-12-07T14:30:00Z",
+        "updated_at": "2025-12-07T14:30:00Z"
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Campaign not found"
+    }
+
+Example using cURL:
+    curl http://localhost:8000/api/campaign/1/
+
+Example using Python requests:
+    import requests
+    
+    campaign_id = 1
+    response = requests.get(f'http://localhost:8000/api/campaign/{campaign_id}/')
+    campaign = response.json()
+    print(f"Campaign: {campaign['name']}")
+    print(f"Status: {campaign['registration_status']}")
+
+
+================================================================================
+16.4. UPDATE CAMPAIGN API (PUT/PATCH)
+================================================================================
+
+Endpoint: PUT /api/campaign/<campaign_id>/update/
+Endpoint: PATCH /api/campaign/<campaign_id>/update/
+Description: Updates a campaign. PUT requires all fields, PATCH allows partial updates.
+
+URL Parameters:
+    campaign_id (integer, required): The campaign ID
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - All fields optional for PATCH:
+    {
+        "name": "Updated Campaign Name",
+        "registration_start": "2025-01-01T00:00:00Z",
+        "registration_end": "2025-01-31T23:59:59Z"
+    }
+
+Request Body Examples:
+    # Update only name
+    {
+        "name": "Updated Campaign Name"
+    }
+    
+    # Update only registration end date
+    {
+        "registration_end": "2025-02-28T23:59:59Z"
+    }
+    
+    # Update multiple fields
+    {
+        "name": "Updated Campaign Name",
+        "registration_end": "2025-02-28T23:59:59Z"
+    }
+
+Response (200 OK):
+    {
+        "message": "Campaign updated successfully",
+        "campaign": {
+            "id": 1,
+            "name": "Updated Campaign Name",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-02-28T23:59:59Z",
+            "registration_status": "Open",
+            "is_registration_open": true,
+            "is_registration_closed": false,
+            "created_at": "2025-12-07T14:30:00Z",
+            "updated_at": "2025-12-07T16:00:00Z"
+        }
+    }
+
+Error Response (400 Bad Request):
+    {
+        "non_field_errors": [
+            "Registration start date must be before registration end date."
+        ]
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Campaign not found"
+    }
+
+Example using cURL:
+    # Update only name
+    curl -X PATCH http://localhost:8000/api/campaign/1/update/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "Updated Campaign Name"
+         }'
+    
+    # Update registration end date
+    curl -X PUT http://localhost:8000/api/campaign/1/update/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "Spring 2025 Registration",
+             "registration_start": "2025-01-01T00:00:00Z",
+             "registration_end": "2025-02-28T23:59:59Z"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    campaign_id = 1
+    url = f'http://localhost:8000/api/campaign/{campaign_id}/update/'
+    
+    # Update only name
+    response = requests.patch(url, json={'name': 'Updated Campaign Name'})
+    result = response.json()
+    print(result['message'])
+    
+    # Update multiple fields
+    response = requests.patch(
+        url,
+        json={
+            'name': 'Updated Campaign Name',
+            'registration_end': '2025-02-28T23:59:59Z'
+        }
+    )
+    result = response.json()
+    print(f"Updated: {result['campaign']['name']}")
+
+Notes:
+    - PUT requires all fields, PATCH allows partial updates
+    - Only provided fields will be updated
+    - registration_start must be before registration_end if both are provided
+
+
+================================================================================
+16.5. EDIT CAMPAIGN API (POST)
+================================================================================
+
+Endpoint: POST /api/campaign/<campaign_id>/edit/
+Description: Edit/Update a campaign using POST method. Allows partial updates.
+             This endpoint is an alternative to PUT/PATCH for updating campaigns.
+
+URL Parameters:
+    campaign_id (integer, required): The campaign ID
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - All fields optional:
+    {
+        "name": "Updated Campaign Name",
+        "registration_start": "2025-01-01T00:00:00Z",
+        "registration_end": "2025-01-31T23:59:59Z"
+    }
+
+Request Body Examples:
+    # Update only name
+    {
+        "name": "Updated Campaign Name"
+    }
+    
+    # Update only registration end date
+    {
+        "registration_end": "2025-02-28T23:59:59Z"
+    }
+    
+    # Update multiple fields
+    {
+        "name": "Updated Campaign Name",
+        "registration_start": "2025-01-01T00:00:00Z",
+        "registration_end": "2025-02-28T23:59:59Z"
+    }
+
+Response (200 OK):
+    {
+        "message": "Campaign updated successfully",
+        "campaign": {
+            "id": 1,
+            "name": "Updated Campaign Name",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-02-28T23:59:59Z",
+            "registration_status": "Open",
+            "is_registration_open": true,
+            "is_registration_closed": false,
+            "created_at": "2025-12-07T14:30:00Z",
+            "updated_at": "2025-12-07T16:00:00Z"
+        }
+    }
+
+Error Response (400 Bad Request) - Empty Body:
+    {
+        "error": "Request body is empty",
+        "message": "Please provide JSON data with fields to update (name, registration_start, registration_end)",
+        "example": {
+            "name": "Updated Campaign Name",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-01-31T23:59:59Z"
+        }
+    }
+
+Error Response (400 Bad Request) - Validation Error:
+    {
+        "non_field_errors": [
+            "Registration start date must be before registration end date."
+        ]
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Campaign not found"
+    }
+
+Example using cURL:
+    # Update only name
+    curl -X POST http://localhost:8000/api/campaign/1/edit/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "Updated Campaign Name"
+         }'
+    
+    # Update registration end date
+    curl -X POST http://localhost:8000/api/campaign/1/edit/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "registration_end": "2025-02-28T23:59:59Z"
+         }'
+    
+    # Update multiple fields
+    curl -X POST http://localhost:8000/api/campaign/1/edit/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "name": "Updated Campaign Name",
+             "registration_end": "2025-02-28T23:59:59Z"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    campaign_id = 1
+    url = f'http://localhost:8000/api/campaign/{campaign_id}/edit/'
+    
+    # Update only name
+    response = requests.post(url, json={'name': 'Updated Campaign Name'})
+    result = response.json()
+    print(result['message'])
+    
+    # Update multiple fields
+    response = requests.post(
+        url,
+        json={
+            'name': 'Updated Campaign Name',
+            'registration_end': '2025-02-28T23:59:59Z'
+        }
+    )
+    result = response.json()
+    print(f"Updated: {result['campaign']['name']}")
+    print(f"New end date: {result['campaign']['registration_end']}")
+
+Notes:
+    - POST method for updating (alternative to PUT/PATCH)
+    - All fields are optional - only provided fields will be updated
+    - Supports partial updates
+    - registration_start must be before registration_end if both are provided
+    - Returns helpful error message if request body is empty
+
+
+================================================================================
+16.6. DELETE CAMPAIGN API
+================================================================================
+
+Endpoint: DELETE /api/campaign/<campaign_id>/delete/
+Description: Deletes a campaign by ID. This permanently removes the campaign from the database.
+
+URL Parameters:
+    campaign_id (integer, required): The campaign ID
+
+Response (200 OK):
+    {
+        "message": "Campaign deleted successfully",
+        "deleted_campaign": {
+            "id": 1,
+            "name": "Spring 2025 Registration",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-01-31T23:59:59Z"
+        }
+    }
+
+Error Response (404 Not Found):
+    {
+        "error": "Campaign not found"
+    }
+
+Error Response (500 Internal Server Error):
+    {
+        "error": "Failed to delete campaign",
+        "details": "Error message details"
+    }
+
+Example using cURL:
+    curl -X DELETE http://localhost:8000/api/campaign/1/delete/
+
+Example using Python requests:
+    import requests
+    
+    campaign_id = 1
+    url = f'http://localhost:8000/api/campaign/{campaign_id}/delete/'
+    response = requests.delete(url)
+    result = response.json()
+    
+    if response.status_code == 200:
+        print(f"Success: {result['message']}")
+        print(f"Deleted: {result['deleted_campaign']['name']}")
+    else:
+        print(f"Error: {result['error']}")
+
+Notes:
+    - This operation is permanent and cannot be undone
+    - All campaign data will be deleted
+    - Returns the deleted campaign information in the response
+    - Existing registrations linked to the campaign will have campaign set to NULL (due to SET_NULL on_delete)
+
+
+================================================================================
+16.7. CAMPAIGN API SUMMARY
+================================================================================
+
+Endpoints:
+    1. POST   /api/campaign/                    - Create campaign
+    2. GET    /api/campaign/list/               - List all campaigns
+    3. GET    /api/campaign/<id>/               - Get specific campaign
+    4. PUT    /api/campaign/<id>/update/         - Full update campaign
+    5. PATCH  /api/campaign/<id>/update/        - Partial update campaign
+    6. POST   /api/campaign/<id>/edit/           - Edit campaign (POST method)
+    7. DELETE /api/campaign/<id>/delete/        - Delete campaign
+
+Fields:
+    - name (string, required): Campaign name
+    - registration_start (DateTimeField, required): Registration start date/time (ISO 8601)
+    - registration_end (DateTimeField, required): Registration end date/time (ISO 8601)
+
+Validation:
+    - registration_start must be before registration_end
+    - All fields are required for creation
+    - All fields are optional for updates (partial updates supported)
+
+Response Fields:
+    - id: Campaign ID
+    - name: Campaign name
+    - registration_start: Registration start date/time
+    - registration_end: Registration end date/time
+    - registration_status: "Open", "Closed", or "Not Started"
+    - is_registration_open: Boolean indicating if registration is currently open
+    - is_registration_closed: Boolean indicating if registration is closed
+    - created_at: Creation timestamp
+    - updated_at: Last update timestamp
+
+Example Complete Flow:
+    import requests
+    
+    BASE_URL = "http://localhost:8000"
+    
+    # 1. Create campaign
+    response = requests.post(
+        f"{BASE_URL}/api/campaign/",
+        json={
+            "name": "Spring 2025 Registration",
+            "registration_start": "2025-01-01T00:00:00Z",
+            "registration_end": "2025-01-31T23:59:59Z"
+        }
+    )
+    campaign = response.json()['campaign']
+    campaign_id = campaign['id']
+    print(f"Created campaign with ID: {campaign_id}")
+    
+    # 2. Get campaign
+    response = requests.get(f"{BASE_URL}/api/campaign/{campaign_id}/")
+    campaign = response.json()
+    print(f"Campaign: {campaign['name']}")
+    print(f"Status: {campaign['registration_status']}")
+    
+    # 3. Edit campaign (POST method)
+    response = requests.post(
+        f"{BASE_URL}/api/campaign/{campaign_id}/edit/",
+        json={
+            "name": "Updated Spring 2025 Registration",
+            "registration_end": "2025-02-28T23:59:59Z"
+        }
+    )
+    updated = response.json()['campaign']
+    print(f"Updated: {updated['name']}")
+    
+    # 4. Update campaign (PATCH method)
+    response = requests.patch(
+        f"{BASE_URL}/api/campaign/{campaign_id}/update/",
+        json={"registration_end": "2025-03-31T23:59:59Z"}
+    )
+    updated = response.json()['campaign']
+    print(f"New end date: {updated['registration_end']}")
+    
+    # 5. List all campaigns
+    response = requests.get(f"{BASE_URL}/api/campaign/list/")
+    campaigns = response.json()
+    print(f"Total campaigns: {campaigns['total_campaigns']}")
+    
+    # 6. Delete campaign
+    response = requests.delete(f"{BASE_URL}/api/campaign/{campaign_id}/delete/")
+    result = response.json()
+    print(result['message'])
+
+
+================================================================================
+17. MODE SETTINGS API (QR vs FACE)
+================================================================================
+
+This API allows you to configure how registration and attendance are handled:
+
+    - registration_mode: "qr" or "face"
+    - attendance_mode  : "qr" or "face"
+
+These modes are stored in a global settings model on the server.
+
+--------------------------------------------------------------------------------
+17.1. GET MODE SETTINGS
+--------------------------------------------------------------------------------
+
+Endpoint: GET /api/mode-settings/
+Description: Retrieves the current registration and attendance modes.
+
+Response (200 OK):
+    {
+        "registration_mode": "qr",
+        "attendance_mode": "qr",
+        "updated_at": "2025-12-23T09:30:00Z"
+    }
+
+Notes:
+    - registration_mode: "qr" or "face"
+    - attendance_mode  : "qr" or "face"
+
+Example using cURL:
+    curl http://localhost:8000/api/mode-settings/
+
+Example using Python requests:
+    import requests
+    
+    response = requests.get('http://localhost:8000/api/mode-settings/')
+    modes = response.json()
+    print(f"Registration mode: {modes['registration_mode']}")
+    print(f"Attendance mode  : {modes['attendance_mode']}")
+
+--------------------------------------------------------------------------------
+17.2. UPDATE MODE SETTINGS (PUT/PATCH)
+--------------------------------------------------------------------------------
+
+Endpoint: PUT /api/mode-settings/
+Endpoint: PATCH /api/mode-settings/
+Description: Updates registration and attendance modes.
+
+Allowed values:
+    - "qr"   : QR-code based registration/attendance (sends email with registration link)
+    - "face" : Face-recognition based using MediaPipe (completes registration immediately, no email)
+
+Face Recognition Requirements:
+    - MediaPipe library must be installed: pip install mediapipe
+    - Face images must be base64 encoded (JPEG/PNG format)
+    - Face images must contain a clear, front-facing face for best results
+    - Face embeddings are stored as JSON in the database
+    - Face matching uses Euclidean distance with configurable threshold
+
+Request Headers:
+    Content-Type: application/json
+
+Request Body (JSON) - Update both modes:
+    {
+        "registration_mode": "face",
+        "attendance_mode": "face"
+    }
+
+Request Body (JSON) - Partial update (PATCH only):
+    {
+        "registration_mode": "qr"
+    }
+
+Response (200 OK):
+    {
+        "message": "Modes updated successfully",
+        "registration_mode": "face",
+        "attendance_mode": "face",
+        "updated_at": "2025-12-23T09:32:10Z"
+    }
+
+Error Response (400 Bad Request) - Invalid Value:
+    {
+        "registration_mode": ["\"invalid\" is not a valid choice."],
+        "attendance_mode": ["\"foo\" is not a valid choice."]
+    }
+
+Example using cURL (set both to FACE):
+    curl -X PATCH http://localhost:8000/api/mode-settings/ \
+         -H "Content-Type: application/json" \
+         -d '{
+             "registration_mode": "face",
+             "attendance_mode": "face"
+         }'
+
+Example using Python requests:
+    import requests
+    
+    url = 'http://localhost:8000/api/mode-settings/'
+    data = {
+        'registration_mode': 'face',
+        'attendance_mode': 'face'
+    }
+    response = requests.patch(url, json=data)
+    result = response.json()
+    print(result['message'])
+    print(f"Registration mode: {result['registration_mode']}")
+    print(f"Attendance mode  : {result['attendance_mode']}")
+
+
+================================================================================
+END OF DOCUMENTATION
+================================================================================
+

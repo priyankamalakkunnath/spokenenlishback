@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate of Participation - {{ registration.name }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Cormorant+Garamond:wght@300;400;600&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Cormorant Garamond', 'Georgia', serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column; /* Stack certificate and review vertically */
+            justify-content: flex-start;
+            align-items: center;
+            padding: 20px; /* slightly less padding */
+            gap: 20px; /* smaller gap between sections */
+        }
+        
+        .certificate-wrapper {
+            position: relative;
+            max-width: 900px; /* reduce overall certificate width */
+            width: 100%;
+        }
+        
+        .certificate-container {
+            background: #fefefe;
+            position: relative;
+            padding: 0;
+            box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        /* Ornate border frame */
+        .ornate-border {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border: 8px solid #c9a961;
+            border-radius: 8px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .ornate-border::before {
+            content: '';
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            bottom: 15px;
+            border: 2px solid #d4af37;
+            border-radius: 4px;
+        }
+        
+        .ornate-border::after {
+            content: '';
+            position: absolute;
+            top: 25px;
+            left: 25px;
+            right: 25px;
+            bottom: 25px;
+            border: 1px solid #e8d5a3;
+        }
+        
+        .certificate-content {
+            position: relative;
+            z-index: 2;
+            padding: 60px 50px; /* reduce inner padding */
+            background: 
+                radial-gradient(circle at 50% 0%, rgba(201, 169, 97, 0.08) 0%, transparent 50%),
+                linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, #fefefe 100%);
+        }
+        
+        /* Decorative corner elements */
+        .corner-decoration {
+            position: absolute;
+            width: 120px;
+            height: 120px;
+            z-index: 3;
+        }
+        
+        .corner-tl {
+            top: 30px;
+            left: 30px;
+            border-top: 3px solid #c9a961;
+            border-left: 3px solid #c9a961;
+        }
+        
+        .corner-tr {
+            top: 30px;
+            right: 30px;
+            border-top: 3px solid #c9a961;
+            border-right: 3px solid #c9a961;
+        }
+        
+        .corner-bl {
+            bottom: 30px;
+            left: 30px;
+            border-bottom: 3px solid #c9a961;
+            border-left: 3px solid #c9a961;
+        }
+        
+        .corner-br {
+            bottom: 30px;
+            right: 30px;
+            border-bottom: 3px solid #c9a961;
+            border-right: 3px solid #c9a961;
+        }
+        
+        .certificate-header {
+            text-align: center;
+            margin-bottom: 40px; /* was 60px */
+            position: relative;
+        }
+        
+        .header-decoration {
+            font-size: 60px;
+            color: #c9a961;
+            opacity: 0.3;
+            margin-bottom: 20px;
+            line-height: 1;
+        }
+        
+        .certificate-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 56px;
+            font-weight: 900;
+            color: #1a1a1a;
+            margin-bottom: 15px;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+            text-shadow: 2px 2px 0px rgba(201, 169, 97, 0.2);
+            position: relative;
+        }
+        
+        .title-underline {
+            width: 200px;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #c9a961, transparent);
+            margin: 20px auto;
+        }
+        
+        .certificate-subtitle {
+            font-size: 28px;
+            color: #555;
+            margin-top: 25px;
+            font-style: italic;
+            letter-spacing: 2px;
+            font-weight: 400;
+        }
+        
+        .certificate-body {
+            text-align: center;
+            margin: 40px 0; /* was 70px */
+        }
+        
+        .recipient-name {
+            font-family: 'Playfair Display', serif;
+            font-size: 44px; /* slightly smaller name */
+            font-weight: 700;
+            color: #1a1a1a;
+            margin: 30px 0; /* was 50px */
+            padding: 20px 40px; /* reduce padding */
+            display: inline-block;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            position: relative;
+            background: linear-gradient(135deg, rgba(201, 169, 97, 0.1) 0%, rgba(212, 175, 55, 0.1) 100%);
+            border-left: 5px solid #c9a961;
+            border-right: 5px solid #c9a961;
+        }
+        
+        .name-underline {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #c9a961, transparent);
+        }
+        
+        .certificate-text {
+            font-size: 20px; /* slightly smaller text */
+            line-height: 1.7;
+            color: #333;
+            margin: 30px auto; /* was 40px */
+            max-width: 650px;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+        }
+        
+        .certificate-info {
+            margin: 60px auto;
+            max-width: 650px;
+            text-align: center;
+            padding: 40px;
+            background: rgba(201, 169, 97, 0.05);
+            border-radius: 8px;
+            border: 1px solid rgba(201, 169, 97, 0.2);
+        }
+        
+        .info-item {
+            margin: 25px 0;
+            font-size: 22px;
+            color: #2c2c2c;
+            line-height: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #555;
+            font-style: italic;
+            min-width: 200px;
+            text-align: right;
+        }
+        
+        .info-separator {
+            color: #c9a961;
+            font-size: 18px;
+            margin: 0 10px;
+        }
+        
+        .info-value {
+            color: #1a1a1a;
+            font-weight: 600;
+            font-size: 24px;
+            letter-spacing: 1px;
+        }
+        
+        .certificate-footer {
+            margin-top: 50px; /* was 90px */
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0 40px; /* slightly less padding */
+        }
+        
+        .signature-block {
+            text-align: center;
+            width: 280px;
+        }
+        
+        .signature-line {
+            border-top: 3px solid #1a1a1a;
+            margin: 80px auto 18px auto;
+            width: 250px;
+            position: relative;
+        }
+        
+        .signature-line::before {
+            content: '';
+            position: absolute;
+            top: -2px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 60px;
+            height: 2px;
+            background: #c9a961;
+        }
+        
+        .signature-label {
+            font-size: 16px;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 600;
+            font-family: 'Playfair Display', serif;
+        }
+        
+        .certificate-date {
+            text-align: center;
+            margin-top: 50px;
+            color: #666;
+            font-size: 20px;
+            font-style: italic;
+            letter-spacing: 1px;
+        }
+        
+        .download-button {
+            position: fixed;
+            bottom: 40px;
+            right: 40px;
+            background: linear-gradient(135deg, #c9a961 0%, #d4af37 100%);
+            color: white;
+            padding: 20px 40px;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            text-decoration: none;
+            display: inline-block;
+            transition: all 0.3s;
+            z-index: 1000;
+            font-family: 'Playfair Display', serif;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        
+        .download-button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+            background: linear-gradient(135deg, #d4af37 0%, #c9a961 100%);
+        }
+        
+        /* Tablet Responsive */
+        @media screen and (max-width: 768px) {
+            body {
+                padding: 15px;
+            }
+            
+            .certificate-content {
+                padding: 60px 40px;
+            }
+            
+            .header-decoration {
+                font-size: 45px;
+            }
+            
+            .certificate-title {
+                font-size: 42px;
+                letter-spacing: 4px;
+            }
+            
+            .certificate-subtitle {
+                font-size: 22px;
+            }
+            
+            .recipient-name {
+                font-size: 38px;
+                padding: 25px 30px;
+                letter-spacing: 3px;
+            }
+            
+            .certificate-text {
+                font-size: 20px;
+            }
+            
+            .certificate-info {
+                padding: 30px 20px;
+            }
+            
+            .info-item {
+                font-size: 18px;
+                flex-direction: column;
+                gap: 8px;
+                align-items: center;
+            }
+            
+            .info-label {
+                min-width: auto;
+                text-align: center;
+                width: 100%;
+                margin-bottom: 5px;
+            }
+            
+            .info-separator {
+                display: none;
+            }
+            
+            .info-value {
+                font-size: 20px;
+                text-align: center;
+                width: 100%;
+                word-break: break-word;
+            }
+            
+            .certificate-footer {
+                flex-direction: column;
+                gap: 40px;
+                padding: 0;
+            }
+            
+            .signature-block {
+                width: 100%;
+            }
+            
+            .signature-line {
+                width: 200px;
+                margin: 50px auto 15px auto;
+            }
+            
+            .corner-decoration {
+                width: 80px;
+                height: 80px;
+            }
+            
+            .corner-tl, .corner-tr, .corner-bl, .corner-br {
+                top: 20px;
+                left: 20px;
+                right: 20px;
+                bottom: 20px;
+            }
+            
+            .download-button {
+                bottom: 20px;
+                right: 20px;
+                padding: 15px 25px;
+                font-size: 16px;
+            }
+        }
+        
+        /* Mobile Responsive */
+        @media screen and (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            
+            .certificate-wrapper {
+                max-width: 100%;
+            }
+            
+            .certificate-content {
+                padding: 40px 20px;
+            }
+            
+            .ornate-border {
+                border-width: 5px;
+            }
+            
+            .ornate-border::before {
+                top: 10px;
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+                border-width: 1.5px;
+            }
+            
+            .ornate-border::after {
+                top: 15px;
+                left: 15px;
+                right: 15px;
+                bottom: 15px;
+            }
+            
+            .header-decoration {
+                font-size: 35px;
+                margin-bottom: 15px;
+            }
+            
+            .certificate-title {
+                font-size: 32px;
+                letter-spacing: 3px;
+                margin-bottom: 10px;
+            }
+            
+            .title-underline {
+                width: 150px;
+                height: 3px;
+                margin: 15px auto;
+            }
+            
+            .certificate-subtitle {
+                font-size: 18px;
+                margin-top: 15px;
+                letter-spacing: 1px;
+            }
+            
+            .certificate-body {
+                margin: 40px 0;
+            }
+            
+            .recipient-name {
+                font-size: 28px;
+                padding: 20px 15px;
+                margin: 30px 0;
+                letter-spacing: 2px;
+                border-left-width: 3px;
+                border-right-width: 3px;
+            }
+            
+            .certificate-text {
+                font-size: 18px;
+                line-height: 1.7;
+                margin: 30px auto;
+                padding: 0 10px;
+            }
+            
+            .certificate-info {
+                margin: 40px auto;
+                padding: 25px 15px;
+            }
+            
+            .info-item {
+                font-size: 16px;
+                margin: 20px 0;
+                line-height: 1.8;
+                flex-direction: column;
+                gap: 8px;
+                align-items: center;
+            }
+            
+            .info-label {
+                font-size: 15px;
+                min-width: auto;
+                text-align: center;
+                width: 100%;
+                margin-bottom: 5px;
+            }
+            
+            .info-separator {
+                display: none;
+            }
+            
+            .info-value {
+                font-size: 18px;
+                text-align: center;
+                width: 100%;
+                word-break: break-word;
+            }
+            
+            .certificate-footer {
+                margin-top: 50px;
+                gap: 30px;
+            }
+            
+            .signature-line {
+                width: 180px;
+                margin: 40px auto 12px auto;
+            }
+            
+            .signature-label {
+                font-size: 13px;
+                letter-spacing: 2px;
+            }
+            
+            .certificate-date {
+                margin-top: 30px;
+                font-size: 16px;
+            }
+            
+            .corner-decoration {
+                width: 60px;
+                height: 60px;
+            }
+            
+            .corner-tl {
+                top: 15px;
+                left: 15px;
+            }
+            
+            .corner-tr {
+                top: 15px;
+                right: 15px;
+            }
+            
+            .corner-bl {
+                bottom: 15px;
+                left: 15px;
+            }
+            
+            .corner-br {
+                bottom: 15px;
+                right: 15px;
+            }
+            
+            .download-button {
+                bottom: 15px;
+                right: 15px;
+                left: 15px;
+                width: calc(100% - 30px);
+                padding: 16px 20px;
+                font-size: 15px;
+                text-align: center;
+                border-radius: 6px;
+            }
+        }
+        
+        /* Small Mobile Responsive */
+        @media screen and (max-width: 360px) {
+            .certificate-content {
+                padding: 30px 15px;
+            }
+            
+            .header-decoration {
+                font-size: 30px;
+            }
+            
+            .certificate-title {
+                font-size: 28px;
+                letter-spacing: 2px;
+            }
+            
+            .certificate-subtitle {
+                font-size: 16px;
+            }
+            
+            .recipient-name {
+                font-size: 24px;
+                padding: 15px 10px;
+                letter-spacing: 1.5px;
+            }
+            
+            .certificate-text {
+                font-size: 16px;
+            }
+            
+            .info-item {
+                font-size: 14px;
+                flex-direction: column;
+                gap: 6px;
+                align-items: center;
+            }
+            
+            .info-label {
+                min-width: auto;
+                text-align: center;
+                width: 100%;
+                margin-bottom: 3px;
+            }
+            
+            .info-separator {
+                display: none;
+            }
+            
+            .info-value {
+                font-size: 16px;
+                text-align: center;
+                width: 100%;
+                word-break: break-word;
+            }
+            
+            .signature-line {
+                width: 150px;
+            }
+            
+            .signature-label {
+                font-size: 11px;
+            }
+        }
+        
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .download-button {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="certificate-wrapper">
+        <div class="certificate-container">
+            <div class="ornate-border"></div>
+            <div class="corner-decoration corner-tl"></div>
+            <div class="corner-decoration corner-tr"></div>
+            <div class="corner-decoration corner-bl"></div>
+            <div class="corner-decoration corner-br"></div>
+            
+            <div class="certificate-content">
+                <div class="certificate-header">
+                    <div class="header-decoration">✦</div>
+                    <h1 class="certificate-title">Certificate of Participation</h1>
+                    <div class="title-underline"></div>
+                    <p class="certificate-subtitle">This is to certify that</p>
+                </div>
+                
+                <div class="certificate-body">
+                    <div class="recipient-name">
+                        {{ registration.name }}
+                        <div class="name-underline"></div>
+                    </div>
+                    
+                    <p class="certificate-text">
+                        has successfully participated in the program and demonstrated 
+                        outstanding commitment through regular attendance and active engagement.
+                    </p>
+                </div>
+                
+                <div class="certificate-info">
+                    <div class="info-item">
+                        <span class="info-label">Registration ID</span>
+                        <span class="info-separator">•</span>
+                        <span class="info-value">{{ registration.registration_id|default:"N/A" }}</span>
+                    </div>
+                    {% if registration.college %}
+                    <div class="info-item">
+                        <span class="info-label">College</span>
+                        <span class="info-separator">•</span>
+                        <span class="info-value">{{ registration.college }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="info-item">
+                        <span class="info-label">Date Issued</span>
+                        <span class="info-separator">•</span>
+                        <span class="info-value">{{ current_date }}</span>
+                    </div>
+                </div>
+                
+                <div class="certificate-footer">
+                    <div class="signature-block">
+                        <div class="signature-line"></div>
+                        <div class="signature-label">Authorized Signature</div>
+                    </div>
+                    <div class="signature-block">
+                        <div class="signature-line"></div>
+                        <div class="signature-label">Date</div>
+                        <div class="certificate-date">{{ current_date }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Program Review Form shown before downloading certificate -->
+    <form id="programReviewForm" style="max-width: 700px; margin: 40px auto 0 auto; background: #f8f9fa; padding: 25px 30px; border-radius: 12px; border: 1px solid #e0e0e0;">
+        <h2 style="font-family: 'Playfair Display', serif; font-size: 24px; margin-bottom: 10px; text-align: center;">Program Review</h2>
+        <p style="font-size: 14px; color: #555; margin-bottom: 20px; text-align: center;">
+            Please rate each statement from 1 (Strongly Disagree) to 5 (Strongly Agree).
+        </p>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q1.</strong> The overall quality of the training program was high.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q1_overall_quality" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q2.</strong> The training content was clear, relevant, and well-organized.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q2_content_quality" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q3.</strong> The pace of the training was appropriate for my level.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q3_pace_appropriateness" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q4.</strong> The trainer explained concepts clearly and effectively.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q4_trainer_clarity" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q5.</strong> The trainer was engaging, supportive, and well-prepared.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q5_trainer_engagement" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q6.</strong> The training materials (slides, activities, examples) supported my learning.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q6_materials_usefulness" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top:10px;">
+            <div style="font-size:16px;"><strong>Q7.</strong> I feel confident to apply what I learned from this training.</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin-top:5px;">
+                {% for r in "12345" %}
+                <label><input type="radio" name="q7_confidence_apply" value="{{ r }}" required> {{ r }}</label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <label for="suggestions" style="display:block; font-size: 16px; margin-bottom: 8px;">
+                <strong>Q8.</strong> Suggestions to improve the training program:
+            </label>
+            <textarea id="suggestions" name="suggestions" rows="3"
+                      style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-family: inherit;"></textarea>
+        </div>
+
+        <button type="button" id="submitReviewAndDownload"
+                class="download-button"
+                style="position: static; margin-top: 25px; width: 100%; text-align: center;">
+            📥 Submit Review & Download Certificate
+        </button>
+    </form>
+
+    <script>
+        document.getElementById('submitReviewAndDownload').addEventListener('click', async function () {
+            const form = document.getElementById('programReviewForm');
+            if (!form.reportValidity()) {
+                return;
+            }
+
+            const formData = new FormData(form);
+            const payload = {
+                q1_overall_quality: formData.get('q1_overall_quality'),
+                q2_content_quality: formData.get('q2_content_quality'),
+                q3_pace_appropriateness: formData.get('q3_pace_appropriateness'),
+                q4_trainer_clarity: formData.get('q4_trainer_clarity'),
+                q5_trainer_engagement: formData.get('q5_trainer_engagement'),
+                q6_materials_usefulness: formData.get('q6_materials_usefulness'),
+                q7_confidence_apply: formData.get('q7_confidence_apply'),
+                suggestions: formData.get('suggestions') || ''
+            };
+
+            try {
+                const response = await fetch("{% url 'newlogin:submit_program_review' token=registration.token %}", {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    // If already submitted, still allow download
+                    if (data.error === 'Review already submitted for this registration.') {
+                        alert(data.error);
+                        window.location.href = "{% url 'newlogin:download_certificate' token=registration.token %}";
+                        return;
+                    }
+                    alert('Could not submit review: ' + (data.error || 'Please try again.'));
+                    return;
+                }
+
+                // On success, trigger certificate download
+                window.location.href = "{% url 'newlogin:download_certificate' token=registration.token %}";
+            } catch (e) {
+                alert('An error occurred while submitting your review. Please try again.');
+            }
+        });
+    </script>
+</body>
+</html>

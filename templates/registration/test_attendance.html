@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Mark Attendance</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        textarea, input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        textarea {
+            min-height: 150px;
+            font-family: monospace;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+        }
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .result pre {
+            background: rgba(0,0,0,0.05);
+            padding: 10px;
+            border-radius: 3px;
+            overflow-x: auto;
+            margin-top: 10px;
+        }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #007bff;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .info {
+            background: #d1ecf1;
+            color: #0c5460;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test Mark Attendance API</h1>
+        
+        <div class="info">
+            <strong>Instructions:</strong><br>
+            1. Paste QR code data in the textarea below<br>
+            2. Or use the example data provided<br>
+            3. Click "Mark Attendance" to test<br>
+            4. Check the result below
+        </div>
+        
+        <div class="form-group">
+            <label for="qr_data">QR Code Data:</label>
+            <textarea id="qr_data" placeholder="Paste QR code data here...">Registration ID: REG-000019
+Name: priyanka
+Email: priyankamalakkunnath@gmail.com
+Phone: +1234567890</textarea>
+        </div>
+        
+        <div class="form-group">
+            <label for="location">Location (Optional):</label>
+            <input type="text" id="location" placeholder="e.g., Main Hall" value="Test Location">
+        </div>
+        
+        <div class="form-group">
+            <label for="notes">Notes (Optional):</label>
+            <textarea id="notes" placeholder="Additional notes..." rows="3">Test from web page</textarea>
+        </div>
+        
+        <button onclick="markAttendance()">Mark Attendance</button>
+        <button onclick="clearResult()" style="background: #6c757d;">Clear</button>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing...</p>
+        </div>
+        
+        <div class="result" id="result"></div>
+    </div>
+    
+    <script>
+        async function markAttendance() {
+            const qrData = document.getElementById('qr_data').value.trim();
+            const location = document.getElementById('location').value.trim();
+            const notes = document.getElementById('notes').value.trim();
+            
+            if (!qrData) {
+                showResult('error', 'Error', 'Please provide QR code data');
+                return;
+            }
+            
+            // Hide previous result, show loading
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            
+            const payload = {
+                qr_data: qrData
+            };
+            
+            if (location) {
+                payload.location = location;
+            }
+            
+            if (notes) {
+                payload.notes = notes;
+            }
+            
+            console.log('Sending request:', payload);
+            
+            try {
+                const response = await fetch('/api/mark-attendance/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                console.log('Response status:', response.status);
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                document.getElementById('loading').style.display = 'none';
+                
+                if (response.ok) {
+                    if (data.already_marked) {
+                        showResult('success', 'Already Marked', 
+                            `Attendance was already marked for today.\n\n` +
+                            `Name: ${data.registration?.name || data.attendance?.registration_name}\n` +
+                            `Registration ID: ${data.registration?.registration_id || data.attendance?.registration_id}\n` +
+                            `Date: ${data.attendance?.date}\n` +
+                            `Time: ${new Date(data.attendance?.marked_at).toLocaleString()}`,
+                            JSON.stringify(data, null, 2));
+                    } else {
+                        showResult('success', 'Success!', 
+                            `Attendance marked successfully!\n\n` +
+                            `Name: ${data.registration?.name || data.attendance?.registration_name}\n` +
+                            `Registration ID: ${data.registration?.registration_id || data.attendance?.registration_id}\n` +
+                            `Date: ${data.attendance?.date}\n` +
+                            `Time: ${new Date(data.attendance?.marked_at).toLocaleString()}`,
+                            JSON.stringify(data, null, 2));
+                    }
+                } else {
+                    showResult('error', 'Error', 
+                        data.error || 'Failed to mark attendance',
+                        JSON.stringify(data, null, 2));
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                console.error('Error:', error);
+                showResult('error', 'Network Error', 
+                    'Could not connect to server: ' + error.message);
+            }
+        }
+        
+        function showResult(type, title, message, details = null) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = 'result ' + type;
+            resultDiv.innerHTML = `
+                <h3>${title}</h3>
+                <p style="white-space: pre-line;">${message}</p>
+                ${details ? `<pre>${details}</pre>` : ''}
+            `;
+            resultDiv.style.display = 'block';
+        }
+        
+        function clearResult() {
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('loading').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
+

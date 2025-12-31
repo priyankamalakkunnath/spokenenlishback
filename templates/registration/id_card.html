@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration ID Card</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .id-card-container {
+            background: white;
+            border-radius: 25px;
+            box-shadow: 0 25px 80px rgba(0, 0, 0, 0.4);
+            max-width: 600px;
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .id-card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .id-card-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: pulse 3s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        
+        .id-card-header h1 {
+            font-size: 28px;
+            margin-bottom: 8px;
+            font-weight: 700;
+            position: relative;
+            z-index: 1;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .id-card-header p {
+            font-size: 15px;
+            opacity: 0.95;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .id-card-body {
+            padding: 40px;
+        }
+        
+        .registration-id-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+        }
+        
+        .registration-id-label {
+            font-size: 13px;
+            opacity: 0.9;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .registration-id-value {
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        
+        .id-card-info {
+            margin-bottom: 30px;
+        }
+        
+        .info-section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #667eea;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e0e0e0;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.2s;
+        }
+        
+        .info-row:hover {
+            background-color: #f8f9fa;
+            margin: 0 -15px;
+            padding-left: 15px;
+            padding-right: 15px;
+            border-radius: 8px;
+        }
+        
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #555;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .info-label::before {
+            content: '▸';
+            color: #667eea;
+            font-size: 12px;
+        }
+        
+        .info-value {
+            color: #333;
+            font-size: 15px;
+            text-align: right;
+            font-weight: 500;
+        }
+        
+        .qr-code-section {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            text-align: center;
+            margin-top: 35px;
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px dashed #667eea;
+        }
+        
+        .qr-code-section h3 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .qr-code-wrapper {
+            display: inline-block;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .qr-code-image {
+            width: 220px;
+            height: 220px;
+            border: 4px solid #667eea;
+            border-radius: 12px;
+            padding: 15px;
+            background: white;
+            display: block;
+        }
+        
+        .download-btn {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 17px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 30px;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .download-btn::before {
+            content: '⬇';
+            margin-right: 8px;
+            font-size: 20px;
+        }
+        
+        .download-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.5);
+            color: white;
+        }
+        
+        .download-btn:active {
+            transform: translateY(-1px);
+        }
+        
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .download-btn {
+                display: none;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .id-card-container {
+                max-width: 100%;
+                border-radius: 15px;
+            }
+            
+            .id-card-body {
+                padding: 25px;
+            }
+            
+            .qr-code-image {
+                width: 180px;
+                height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="id-card-container">
+        <div class="id-card-header">
+            <h1>🎓 Registration ID Card</h1>
+            <p>Official Registration Document</p>
+        </div>
+        
+        <div class="id-card-body">
+            <div class="registration-id-badge">
+                <div class="registration-id-label">Registration ID</div>
+                <div class="registration-id-value">{{ registration.registration_id }}</div>
+            </div>
+            
+            <div class="id-card-info">
+                <div class="info-section-title">Personal Information</div>
+                
+                <div class="info-row">
+                    <span class="info-label">Name</span>
+                    <span class="info-value">{{ registration.name }}</span>
+                </div>
+                
+                <div class="info-row">
+                    <span class="info-label">Email</span>
+                    <span class="info-value">{{ registration.email }}</span>
+                </div>
+                
+                <div class="info-row">
+                    <span class="info-label">Phone</span>
+                    <span class="info-value">{{ registration.phone }}</span>
+                </div>
+                
+                {% if registration.place %}
+                <div class="info-row">
+                    <span class="info-label">Place</span>
+                    <span class="info-value">{{ registration.place }}</span>
+                </div>
+                {% endif %}
+            </div>
+            
+            {% if registration.college or registration.department %}
+            <div class="id-card-info">
+                <div class="info-section-title">Academic Information</div>
+                
+                {% if registration.college %}
+                <div class="info-row">
+                    <span class="info-label">College</span>
+                    <span class="info-value">{{ registration.college }}</span>
+                </div>
+                {% endif %}
+                
+                {% if registration.department %}
+                <div class="info-row">
+                    <span class="info-label">Department</span>
+                    <span class="info-value">{{ registration.department }}</span>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+            
+            {% if registration.qr_code %}
+            <div class="qr-code-section">
+                <h3>📱 QR Code</h3>
+                <div class="qr-code-wrapper">
+                    <img src="{{ registration.qr_code.url }}" alt="QR Code" class="qr-code-image">
+                </div>
+            </div>
+            {% endif %}
+            
+            <a href="{% url 'newlogin:download_id_card' registration.token %}" class="download-btn">Download ID Card</a>
+        </div>
+    </div>
+</body>
+</html>

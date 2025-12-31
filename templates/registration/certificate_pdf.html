@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Certificate of Participation - {{ registration.name }}</title>
+    <style>
+        @page {
+            size: A4 landscape;
+            margin: 0;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'DejaVu Sans', 'Arial', sans-serif;
+            color: #1a1a1a;
+            background: #ffffff;
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .certificate-page {
+            width: 297mm;
+            height: 210mm;
+            position: relative;
+            background: #fefefe;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+        
+        /* Ornate border frame */
+        .ornate-border {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 297mm;
+            height: 210mm;
+            border: 6px solid #c9a961;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        .ornate-border::before {
+            content: '';
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            width: calc(100% - 24px);
+            height: calc(100% - 24px);
+            border: 2px solid #d4af37;
+        }
+        
+        .ornate-border::after {
+            content: '';
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: calc(100% - 40px);
+            height: calc(100% - 40px);
+            border: 1px solid #e8d5a3;
+        }
+        
+        .certificate-content {
+            position: relative;
+            z-index: 2;
+            padding: 15mm 18mm; /* reduce padding to fit everything on one page */
+            width: 100%;
+            height: 100%;
+        }
+        
+        /* Decorative corner elements */
+        .corner-decoration {
+            position: absolute;
+            width: 30mm;
+            height: 30mm;
+            z-index: 3;
+        }
+        
+        .corner-tl {
+            top: 8mm;
+            left: 8mm;
+            border-top: 3px solid #c9a961;
+            border-left: 3px solid #c9a961;
+        }
+        
+        .corner-tr {
+            top: 8mm;
+            right: 8mm;
+            border-top: 3px solid #c9a961;
+            border-right: 3px solid #c9a961;
+        }
+        
+        .corner-bl {
+            bottom: 8mm;
+            left: 8mm;
+            border-bottom: 3px solid #c9a961;
+            border-left: 3px solid #c9a961;
+        }
+        
+        .corner-br {
+            bottom: 8mm;
+            right: 8mm;
+            border-bottom: 3px solid #c9a961;
+            border-right: 3px solid #c9a961;
+        }
+        
+        .certificate-header {
+            text-align: center;
+            margin-bottom: 10mm; /* was 15mm */
+            position: relative;
+        }
+        
+        .header-decoration {
+            font-size: 18mm;
+            color: #c9a961;
+            opacity: 0.3;
+            margin-bottom: 5mm;
+            line-height: 1;
+        }
+        
+        .certificate-title {
+            font-size: 16mm;
+            font-weight: bold;
+            color: #1a1a1a;
+            margin-bottom: 4mm;
+            letter-spacing: 2mm;
+            text-transform: uppercase;
+        }
+        
+        .title-underline {
+            width: 60mm;
+            height: 1mm;
+            background: #c9a961;
+            margin: 5mm auto;
+        }
+        
+        .certificate-subtitle {
+            font-size: 8mm;
+            color: #555;
+            margin-top: 6mm;
+            font-style: italic;
+            letter-spacing: 0.5mm;
+        }
+        
+        .certificate-body {
+            text-align: center;
+            margin: 10mm 0; /* was 20mm */
+        }
+        
+        .recipient-name {
+            font-size: 13mm; /* slightly smaller to save vertical space */
+            font-weight: bold;
+            color: #1a1a1a;
+            margin: 10mm 0; /* was 15mm */
+            padding: 6mm 12mm;
+            display: inline-block;
+            text-transform: uppercase;
+            letter-spacing: 1mm;
+            position: relative;
+            background: rgba(201, 169, 97, 0.1);
+            border-left: 3px solid #c9a961;
+            border-right: 3px solid #c9a961;
+        }
+        
+        .name-underline {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            margin-left: -40%;
+            width: 80%;
+            height: 1mm;
+            background: #c9a961;
+        }
+        
+        .certificate-text {
+            font-size: 6.5mm; /* slightly smaller text */
+            line-height: 1.6;
+            color: #333;
+            margin: 8mm auto; /* was 12mm */
+            max-width: 200mm;
+            letter-spacing: 0.2mm;
+        }
+        
+        .certificate-info {
+            margin: 10mm auto; /* was 18mm */
+            max-width: 180mm;
+            text-align: center;
+            padding: 8mm; /* was 10mm */
+            background: rgba(201, 169, 97, 0.05);
+            border: 1px solid rgba(201, 169, 97, 0.2);
+        }
+        
+        .info-item {
+            margin: 6mm 0;
+            font-size: 6mm;
+            color: #2c2c2c;
+            line-height: 1.6;
+            text-align: center;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+            font-style: italic;
+            display: inline-block;
+            margin-right: 3mm;
+        }
+        
+        .info-separator {
+            color: #c9a961;
+            font-size: 5mm;
+            margin: 0 3mm;
+            display: inline-block;
+        }
+        
+        .info-value {
+            color: #1a1a1a;
+            font-weight: bold;
+            font-size: 7mm;
+            letter-spacing: 0.3mm;
+            display: inline-block;
+        }
+        
+        .certificate-footer {
+            margin-top: 12mm; /* was 25mm */
+            width: 100%;
+            display: table;
+            table-layout: fixed;
+        }
+        
+        .signature-block {
+            display: table-cell;
+            text-align: center;
+            width: 50%;
+            vertical-align: bottom;
+            padding: 0 10mm;
+        }
+        
+        .signature-line {
+            border-top: 2px solid #1a1a1a;
+            margin: 8mm auto 4mm auto; /* was 20mm top margin */
+            width: 60mm; /* slightly narrower */
+            position: relative;
+        }
+        
+        .signature-line::before {
+            content: '';
+            position: absolute;
+            top: -1mm;
+            left: 50%;
+            margin-left: -15mm;
+            width: 30mm;
+            height: 1mm;
+            background: #c9a961;
+        }
+        
+        .signature-label {
+            font-size: 4mm;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.5mm;
+            font-weight: bold;
+        }
+        
+        .date-value {
+            font-size: 5mm;
+            color: #333;
+            margin-top: 2mm;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="certificate-page">
+        <div class="ornate-border"></div>
+        <div class="corner-decoration corner-tl"></div>
+        <div class="corner-decoration corner-tr"></div>
+        <div class="corner-decoration corner-bl"></div>
+        <div class="corner-decoration corner-br"></div>
+        
+        <div class="certificate-content">
+            <div class="certificate-header">
+                <div class="header-decoration">✦</div>
+                <h1 class="certificate-title">Certificate of Participation</h1>
+                <div class="title-underline"></div>
+                <p class="certificate-subtitle">This is to certify that</p>
+            </div>
+            
+            <div class="certificate-body">
+                <div class="recipient-name">
+                    {{ registration.name }}
+                    <div class="name-underline"></div>
+                </div>
+                
+                <p class="certificate-text">
+                    has successfully participated in the program and demonstrated 
+                    outstanding commitment through regular attendance and active engagement.
+                </p>
+            </div>
+            
+            <div class="certificate-info">
+                <div class="info-item">
+                    <span class="info-label">Registration ID</span>
+                    <span class="info-separator">•</span>
+                    <span class="info-value">{{ registration.registration_id|default:"N/A" }}</span>
+                </div>
+                {% if registration.college %}
+                <div class="info-item">
+                    <span class="info-label">College</span>
+                    <span class="info-separator">•</span>
+                    <span class="info-value">{{ registration.college }}</span>
+                </div>
+                {% endif %}
+                <div class="info-item">
+                    <span class="info-label">Date Issued</span>
+                    <span class="info-separator">•</span>
+                    <span class="info-value">{{ current_date }}</span>
+                </div>
+            </div>
+            
+            <div class="certificate-footer">
+                <div class="signature-block">
+                    <div class="signature-line"></div>
+                    <div class="signature-label">Authorized Signature</div>
+                </div>
+                <div class="signature-block">
+                    <div class="signature-line"></div>
+                    <div class="signature-label">Date</div>
+                    <div class="date-value">{{ current_date }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

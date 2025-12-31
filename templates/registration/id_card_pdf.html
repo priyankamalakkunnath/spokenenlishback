@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Registration ID Card - {{ registration.registration_id }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 15mm;
+        }
+        
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #2c3e50;
+            background: #ffffff;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            background: #ffffff;
+        }
+        
+        .header {
+            background: #667eea;
+            color: #ffffff;
+            padding: 40px 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 0 0 10px 0;
+        }
+        
+        .header p {
+            font-size: 16px;
+            margin: 0;
+            opacity: 0.95;
+        }
+        
+        .content {
+            padding: 40px 35px;
+            background: #ffffff;
+        }
+        
+        .id-badge {
+            background: #667eea;
+            color: #ffffff;
+            padding: 25px;
+            text-align: center;
+            margin-bottom: 35px;
+            border-radius: 10px;
+        }
+        
+        .id-badge-label {
+            font-size: 13px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-weight: bold;
+        }
+        
+        .id-badge-value {
+            font-size: 28px;
+            font-weight: bold;
+            letter-spacing: 3px;
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 30px 0 20px 0;
+            padding-bottom: 12px;
+            border-bottom: 3px solid #667eea;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .info-table {
+            width: 100%;
+            margin-bottom: 25px;
+            border-collapse: collapse;
+        }
+        
+        .info-row {
+            background: #f8f9fa;
+            margin-bottom: 12px;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            color: #555;
+            font-size: 14px;
+            padding: 15px;
+            width: 35%;
+            border-left: 4px solid #667eea;
+        }
+        
+        .info-value {
+            color: #2c3e50;
+            font-size: 15px;
+            font-weight: 500;
+            padding: 15px;
+            text-align: right;
+        }
+        
+        .qr-section {
+            background: #f8f9fa;
+            text-align: center;
+            padding: 35px;
+            margin-top: 35px;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+        }
+        
+        .qr-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 25px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        .qr-wrapper {
+            background: #ffffff;
+            padding: 20px;
+            display: inline-block;
+            border-radius: 10px;
+        }
+        
+        .qr-image {
+            width: 220px;
+            height: 220px;
+            border: 5px solid #667eea;
+            border-radius: 10px;
+            padding: 15px;
+            background: #ffffff;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e0e0e0;
+            color: #666;
+            font-size: 12px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>REGISTRATION ID CARD</h1>
+            <p>Official Registration Document</p>
+        </div>
+        
+        <div class="content">
+            <div class="id-badge">
+                <div class="id-badge-label">Registration ID</div>
+                <div class="id-badge-value">{{ registration.registration_id }}</div>
+            </div>
+            
+            <div class="section-title">Personal Information</div>
+            
+            <table class="info-table">
+                <tr class="info-row">
+                    <td class="info-label">Full Name:</td>
+                    <td class="info-value">{{ registration.name }}</td>
+                </tr>
+                <tr class="info-row">
+                    <td class="info-label">Email Address:</td>
+                    <td class="info-value">{{ registration.email }}</td>
+                </tr>
+                <tr class="info-row">
+                    <td class="info-label">Phone Number:</td>
+                    <td class="info-value">{{ registration.phone }}</td>
+                </tr>
+                {% if registration.place %}
+                <tr class="info-row">
+                    <td class="info-label">Place:</td>
+                    <td class="info-value">{{ registration.place }}</td>
+                </tr>
+                {% endif %}
+            </table>
+            
+            {% if registration.college or registration.department %}
+            <div class="section-title">Academic Information</div>
+            
+            <table class="info-table">
+                {% if registration.college %}
+                <tr class="info-row">
+                    <td class="info-label">College:</td>
+                    <td class="info-value">{{ registration.college }}</td>
+                </tr>
+                {% endif %}
+                {% if registration.department %}
+                <tr class="info-row">
+                    <td class="info-label">Department:</td>
+                    <td class="info-value">{{ registration.department }}</td>
+                </tr>
+                {% endif %}
+            </table>
+            {% endif %}
+            
+            {% if qr_code_base64 %}
+            <div class="qr-section">
+                <div class="qr-title">QR Code</div>
+                <div class="qr-wrapper">
+                    {% if qr_code_base64|slice:":4" == "http" %}
+                    <img src="{{ qr_code_base64 }}" alt="QR Code" class="qr-image">
+                    {% else %}
+                    <img src="data:image/png;base64,{{ qr_code_base64 }}" alt="QR Code" class="qr-image">
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+            
+            <div class="footer">
+                This is an official registration document. Please keep it safe.
+            </div>
+        </div>
+    </div>
+</body>
+</html>

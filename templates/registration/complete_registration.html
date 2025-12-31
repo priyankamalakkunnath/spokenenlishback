@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Registration</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .user-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+        
+        .user-info p {
+            margin: 5px 0;
+            color: #555;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        input[type="text"],
+        input[type="date"],
+        textarea,
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus,
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .submit-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+        
+        .error {
+            color: #e74c3c;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        
+        .success-message {
+            background: #d4edda;
+            color: #155724;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Complete Your Registration</h1>
+        <p class="subtitle">Please fill in the additional details to complete your registration</p>
+        
+        {% if campaign %}
+        <div class="campaign-info" style="background: #e3f2fd; padding: 15px; border-radius: 10px; margin-bottom: 20px; border-left: 4px solid #2196f3;">
+            <p style="margin: 5px 0; color: #1976d2; font-weight: 600;">Campaign: {{ campaign.name }}</p>
+            <p style="margin: 5px 0; color: #555; font-size: 13px;">
+                Registration Period: {{ campaign.registration_start|date:"M d, Y H:i" }} - {{ campaign.registration_end|date:"M d, Y H:i" }}
+            </p>
+            <p style="margin: 5px 0; color: #555; font-size: 13px;">
+                Current Time: {{ current_time|date:"M d, Y H:i:s" }}
+            </p>
+        </div>
+        {% endif %}
+        
+        {% if registration_closed %}
+        <div class="error-message" style="background: #ffebee; color: #c62828; padding: 20px; border-radius: 10px; margin-bottom: 20px; border-left: 4px solid #f44336;">
+            <h2 style="margin: 0 0 10px 0; color: #c62828;">Registration Closed</h2>
+            <p style="margin: 0; font-size: 14px;">{{ registration_message }}</p>
+            <p style="margin: 10px 0 0 0; font-size: 13px; color: #666;">Registration submissions are no longer accepted after the deadline.</p>
+        </div>
+        {% endif %}
+        
+        <form id="registrationForm" method="POST" action="{% url 'newlogin:complete_registration' token %}" {% if registration_closed %}onsubmit="event.preventDefault(); alert('Registration is closed. Submissions are no longer accepted.'); return false;"{% endif %}>
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="name">Name *</label>
+                <input type="text" id="name" name="name" value="{{ registration.name }}" required placeholder="Enter your full name">
+            </div>
+            
+            <div class="form-group">
+                <label for="email">Email ID *</label>
+                <input type="email" id="email" name="email" value="{{ registration.email }}" required placeholder="Enter your email address">
+            </div>
+            
+            <div class="form-group">
+                <label for="phone">Phone Number *</label>
+                <input type="text" id="phone" name="phone" value="{{ registration.phone }}" required placeholder="Enter your phone number">
+            </div>
+            
+            <div class="form-group">
+                <label for="place">Place *</label>
+                <input type="text" id="place" name="place" value="{{ registration.place|default:'' }}" required placeholder="Enter your place">
+            </div>
+            
+            <div class="form-group">
+                <label for="college">College *</label>
+                <input type="text" id="college" name="college" value="{{ registration.college|default:'' }}" required placeholder="Enter your college name">
+            </div>
+            
+            <div class="form-group">
+                <label for="department">Department *</label>
+                <input type="text" id="department" name="department" value="{{ registration.department|default:'' }}" required placeholder="Enter your department">
+            </div>
+            
+            <button type="submit" class="submit-btn" {% if registration_closed %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}>{% if registration_closed %}Registration Closed{% else %}Complete Registration{% endif %}</button>
+        </form>
+        
+        <div class="success-message" id="successMessage"></div>
+    </div>
+    
+    <script>
+        document.getElementById('registrationForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const submitBtn = document.querySelector('.submit-btn');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Processing...';
+            submitBtn.disabled = true;
+            
+            try {
+                const response = await fetch(this.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+                    }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    // Redirect to ID card
+                    window.location.href = data.id_card_url;
+                } else {
+                    alert('Error: ' + (data.message || 'Please check your input and try again'));
+                    submitBtn.textContent = originalText;
+                    submitBtn.disabled = false;
+                }
+            } catch (error) {
+                alert('An error occurred. Please try again.');
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
+

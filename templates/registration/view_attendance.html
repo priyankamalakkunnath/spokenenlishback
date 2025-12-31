@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>View Attendance</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-card h3 {
+            font-size: 36px;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+        
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        input[type="date"] {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Attendance Records</h1>
+        
+        <div class="controls">
+            <button class="btn-primary" onclick="loadAttendance()">🔄 Refresh</button>
+            <button class="btn-secondary" onclick="loadToday()">📅 Today</button>
+            <button class="btn-secondary" onclick="loadAll()">📋 All Records</button>
+            <a href="/test-attendance/" style="text-decoration: none;">
+                <button class="btn-secondary">➕ Mark Attendance</button>
+            </a>
+        </div>
+        
+        <div class="filter-group">
+            <label>Filter by Date:</label>
+            <input type="date" id="filterDate" onchange="loadByDate()">
+            <button class="btn-secondary" onclick="loadByDate()">Filter</button>
+        </div>
+        
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat-card">
+                <h3 id="totalCount">0</h3>
+                <p>Total Records</p>
+            </div>
+            <div class="stat-card">
+                <h3 id="todayCount">0</h3>
+                <p>Today's Records</p>
+            </div>
+        </div>
+        
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Loading attendance records...</p>
+        </div>
+        
+        <div id="attendanceTable"></div>
+    </div>
+    
+    <script>
+        async function loadAttendance(url = '/api/attendance/') {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('attendanceTable').innerHTML = '';
+            document.getElementById('stats').style.display = 'none';
+            
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                document.getElementById('loading').style.display = 'none';
+                
+                if (data.attendances && data.attendances.length > 0) {
+                    displayAttendance(data);
+                } else {
+                    document.getElementById('attendanceTable').innerHTML = 
+                        '<div class="empty"><p>No attendance records found</p></div>';
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('attendanceTable').innerHTML = 
+                    `<div class="empty"><p>Error loading attendance: ${error.message}</p></div>`;
+            }
+        }
+        
+        function displayAttendance(data) {
+            const attendances = data.attendances;
+            const today = new Date().toISOString().split('T')[0];
+            const todayCount = attendances.filter(a => a.date === today).length;
+            
+            // Update stats
+            document.getElementById('totalCount').textContent = attendances.length;
+            document.getElementById('todayCount').textContent = todayCount;
+            document.getElementById('stats').style.display = 'grid';
+            
+            // Create table
+            let html = '<table><thead><tr>';
+            html += '<th>#</th>';
+            html += '<th>Name</th>';
+            html += '<th>Registration ID</th>';
+            html += '<th>Email</th>';
+            html += '<th>Date</th>';
+            html += '<th>Time</th>';
+            html += '<th>Location</th>';
+            html += '<th>Notes</th>';
+            html += '</tr></thead><tbody>';
+            
+            attendances.forEach((att, index) => {
+                const date = new Date(att.marked_at);
+                const isToday = att.date === today;
+                
+                html += '<tr>';
+                html += `<td>${index + 1}</td>`;
+                html += `<td><strong>${att.registration_name}</strong></td>`;
+                html += `<td>${att.registration_id}</td>`;
+                html += `<td>${att.registration_email}</td>`;
+                html += `<td>${att.date} ${isToday ? '<span class="badge badge-success">Today</span>' : ''}</td>`;
+                html += `<td>${date.toLocaleTimeString()}</td>`;
+                html += `<td>${att.location || '-'}</td>`;
+                html += `<td>${att.notes || '-'}</td>`;
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table>';
+            document.getElementById('attendanceTable').innerHTML = html;
+        }
+        
+        function loadToday() {
+            const today = new Date().toISOString().split('T')[0];
+            loadAttendance(`/api/attendance/`);
+        }
+        
+        function loadAll() {
+            loadAttendance('/api/attendance/');
+        }
+        
+        function loadByDate() {
+            const date = document.getElementById('filterDate').value;
+            if (date) {
+                // Filter client-side for now, or implement server-side filtering
+                loadAttendance('/api/attendance/');
+            }
+        }
+        
+        // Load on page load
+        window.onload = function() {
+            loadAttendance();
+        };
+    </script>
+</body>
+</html>
+

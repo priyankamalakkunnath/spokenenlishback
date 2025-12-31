@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Scanner - Mark Attendance</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .scanner-section {
+            margin-bottom: 30px;
+        }
+        
+        #video {
+            width: 100%;
+            border-radius: 10px;
+            background: #000;
+            display: none;
+            max-height: 400px;
+        }
+        
+        .camera-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        
+        .manual-input {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #f0f0f0;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .result.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .result h3 {
+            margin-bottom: 10px;
+        }
+        
+        .result pre {
+            background: rgba(0,0,0,0.05);
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .scanner-status {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .scanner-status.active {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .scanner-status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 QR Code Scanner</h1>
+        <p class="subtitle">Scan QR code from ID card to mark attendance</p>
+        
+        <div class="scanner-status" id="scannerStatus"></div>
+        
+        <div class="scanner-section">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas" style="display: none;"></canvas>
+            <div class="camera-controls">
+                <button class="btn-primary" onclick="startScanner()">📷 Start Camera</button>
+                <button class="btn-danger" onclick="stopScanner()">⏹ Stop Camera</button>
+            </div>
+        </div>
+        
+        <div class="manual-input">
+            <h2 style="margin-bottom: 20px; font-size: 18px;">Or Enter QR Data Manually</h2>
+            <div class="form-group">
+                <label for="qr_data">QR Code Data:</label>
+                <textarea id="qr_data" placeholder="Paste QR code data here or scan with camera above..."></textarea>
+            </div>
+            <div class="form-group">
+                <label for="location">Location (Optional):</label>
+                <input type="text" id="location" placeholder="e.g., Main Hall">
+            </div>
+            <div class="form-group">
+                <label for="notes">Notes (Optional):</label>
+                <textarea id="notes" placeholder="Additional notes..." rows="3"></textarea>
+            </div>
+            <button class="btn-primary" onclick="markAttendance()" style="width: 100%;">✅ Mark Attendance</button>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing...</p>
+        </div>
+        
+        <div class="result" id="result"></div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+    <script>
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('canvas');
+        let ctx = canvas.getContext('2d');
+        let stream = null;
+        let scanning = false;
+        let scanInterval = null;
+        
+        function updateStatus(message, type = '') {
+            const statusDiv = document.getElementById('scannerStatus');
+            statusDiv.textContent = message;
+            statusDiv.className = 'scanner-status ' + type;
+            statusDiv.style.display = 'block';
+        }
+        
+        async function startScanner() {
+            try {
+                updateStatus('Requesting camera access...', '');
+                
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { 
+                        facingMode: 'environment', // Use back camera on mobile
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    }
+                });
+                
+                video.srcObject = stream;
+                video.style.display = 'block';
+                scanning = true;
+                
+                updateStatus('📷 Camera active - Point at QR code', 'active');
+                
+                // Set canvas size to match video
+                video.addEventListener('loadedmetadata', () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    scanQRCode();
+                });
+                
+            } catch (err) {
+                console.error('Camera error:', err);
+                updateStatus('❌ Camera Error: ' + err.message, 'error');
+                showResult('error', 'Camera Error', 
+                    'Could not access camera: ' + err.message + 
+                    '\n\nPlease ensure you have granted camera permissions and are using HTTPS or localhost.');
+            }
+        }
+        
+        function stopScanner() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+            }
+            video.style.display = 'none';
+            scanning = false;
+            if (scanInterval) {
+                clearInterval(scanInterval);
+                scanInterval = null;
+            }
+            updateStatus('Camera stopped', '');
+        }
+        
+        function scanQRCode() {
+            if (!scanning) return;
+            
+            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                
+                try {
+                    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                        inversionAttempts: "dontInvert",
+                    });
+                    
+                    if (code) {
+                        console.log('QR Code detected:', code.data);
+                        stopScanner();
+                        document.getElementById('qr_data').value = code.data;
+                        updateStatus('✅ QR Code scanned!', 'active');
+                        // Automatically mark attendance
+                        markAttendance(code.data);
+                        return;
+                    }
+                } catch (e) {
+                    console.error('QR scan error:', e);
+                }
+            }
+            
+            requestAnimationFrame(scanQRCode);
+        }
+        
+        async function markAttendance(qrData = null) {
+            const qrDataInput = document.getElementById('qr_data').value.trim();
+            const location = document.getElementById('location').value.trim();
+            const notes = document.getElementById('notes').value.trim();
+            
+            const qrDataToSend = qrData || qrDataInput;
+            
+            if (!qrDataToSend) {
+                showResult('error', 'Error', 'Please provide QR code data');
+                return;
+            }
+            
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('result').style.display = 'none';
+            
+            const payload = {
+                qr_data: qrDataToSend
+            };
+            
+            if (location) {
+                payload.location = location;
+            }
+            
+            if (notes) {
+                payload.notes = notes;
+            }
+            
+            console.log('Sending request:', payload);
+            
+            try {
+                const response = await fetch('/api/mark-attendance/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload)
+                });
+                
+                console.log('Response status:', response.status);
+                const data = await response.json();
+                console.log('Response data:', data);
+                
+                document.getElementById('loading').style.display = 'none';
+                
+                if (response.ok) {
+                    if (data.already_marked) {
+                        showResult('info', 'Already Marked', 
+                            `Attendance was already marked for today.\n\n` +
+                            `Name: ${data.registration?.name || data.attendance?.registration_name}\n` +
+                            `Registration ID: ${data.registration?.registration_id || data.attendance?.registration_id}\n` +
+                            `Date: ${data.attendance?.date}\n` +
+                            `Time: ${new Date(data.attendance?.marked_at).toLocaleTimeString()}`);
+                    } else {
+                        showResult('success', '✅ Success!', 
+                            `Attendance marked successfully!\n\n` +
+                            `Name: ${data.registration?.name || data.attendance?.registration_name}\n` +
+                            `Registration ID: ${data.registration?.registration_id || data.attendance?.registration_id}\n` +
+                            `Date: ${data.attendance?.date}\n` +
+                            `Time: ${new Date(data.attendance?.marked_at).toLocaleTimeString()}\n` +
+                            `Location: ${data.attendance?.location || 'N/A'}`);
+                    }
+                } else {
+                    showResult('error', 'Error', 
+                        data.error || 'Failed to mark attendance', 
+                        JSON.stringify(data, null, 2));
+                }
+            } catch (error) {
+                document.getElementById('loading').style.display = 'none';
+                console.error('Error:', error);
+                showResult('error', 'Network Error', 
+                    'Could not connect to server: ' + error.message);
+            }
+        }
+        
+        function showResult(type, title, message, details = null) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.className = 'result ' + type;
+            resultDiv.innerHTML = `
+                <h3>${title}</h3>
+                <p style="white-space: pre-line;">${message}</p>
+                ${details ? `<pre>${details}</pre>` : ''}
+            `;
+            resultDiv.style.display = 'block';
+        }
+        
+        // Clean up on page unload
+        window.addEventListener('beforeunload', () => {
+            stopScanner();
+        });
+    </script>
+</body>
+</html>
+
